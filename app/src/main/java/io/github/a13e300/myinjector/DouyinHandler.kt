@@ -18,6 +18,8 @@ import io.github.a13e300.myinjector.arch.hookAllBefore
 import io.github.a13e300.myinjector.arch.hookBefore
 import io.github.a13e300.myinjector.douyin.DouyinImageSave
 import io.github.a13e300.myinjector.douyin.DouyinImageSource
+import io.github.a13e300.myinjector.douyin.DouyinForceSave
+import io.github.a13e300.myinjector.douyin.DouyinOriginalDownload
 import io.github.a13e300.myinjector.douyin.DouyinShare
 import io.github.a13e300.myinjector.douyin.locateDouyinEmojiDetail
 import io.github.a13e300.myinjector.douyin.locateDouyinImageDownload
@@ -163,6 +165,8 @@ class DouyinHandler : IHook() {
         }
 
         DouyinShare.install(classLoader, loadPackageParam.appInfo)
+        DouyinForceSave.install(classLoader, loadPackageParam.appInfo)
+        DouyinOriginalDownload.install(classLoader, loadPackageParam.appInfo)
     }
 
     private fun Field.accessible() = apply { isAccessible = true }

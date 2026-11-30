@@ -68,3 +68,62 @@ internal fun locateDouyinPhotoCaption(bridge: DexKitBridge): Map<String, ObfsInf
     }.distinctBy { it.descriptor }.single()
     return mapOf("title" to title.toObfsInfo(), "body" to body.toObfsInfo())
 }
+
+internal fun locateDouyinDownloadPermission(bridge: DexKitBridge): ObfsInfo = bridge.findMethod {
+    matcher {
+        declaredClass("com.ss.android.ugc.aweme.spi.ConsumerPermissionServiceImp")
+        paramTypes("com.ss.android.ugc.aweme.feed.model.Aweme")
+        usingEqStrings("下载通用场景")
+    }
+}.single().toObfsInfo()
+
+internal fun locateDouyinOriginalDownload(bridge: DexKitBridge): Map<String, ObfsInfo> {
+    val gallery = bridge.findMethod {
+        matcher { usingEqStrings("GalleryShareHelper_<init>_mHandler") }
+    }.single().declaredClass!!
+    val start = gallery.methods.single {
+        it.returnTypeName == "void" && it.paramTypeNames == listOf(
+            "com.ss.android.ugc.aweme.feed.model.Aweme", "java.lang.String")
+    }
+    val setup = start.invokes.single {
+        it.isConstructor && it.paramTypeNames == listOf(gallery.name,
+            "com.ss.android.ugc.aweme.feed.model.Aweme", "java.lang.String")
+    }.declaredClass!!.methods.single {
+        it.returnTypeName == "void" && it.paramTypeNames == listOf("boolean")
+    }
+    val play = setup.invokes.distinctBy { it.descriptor }.single {
+        it.className == "com.ss.android.ugc.aweme.feed.model.Video" &&
+            it.paramTypeNames.isEmpty() &&
+            it.returnTypeName == "com.ss.android.ugc.aweme.feed.model.VideoUrlModel"
+    }
+    val process = bridge.findMethod {
+        matcher { usingEqStrings("WaterMarkComposer download filePath size == 0: ") }
+    }.single()
+    val flags = process.usingFields.filter {
+        it.usingType == FieldUsingType.Read && it.field.className == gallery.name &&
+            it.field.typeName == "boolean"
+    }.distinctBy { it.field.descriptor }.map { it.field }
+    check(flags.size == 3) { "Unexpected Douyin watermark flags: $flags" }
+    val success = gallery.methods.single { method ->
+        method.returnTypeName == "void" && method.paramTypeNames == listOf("java.lang.Boolean") &&
+            method.invokes.any {
+                it.className == "com.ss.android.ugc.aweme.video.FileHelper" &&
+                    it.paramTypeNames == listOf("java.lang.String") && it.returnTypeName == "boolean"
+            }
+    }
+    val photos = bridge.findMethod {
+        matcher { usingEqStrings("SerialScheduler_<init>_mHandler") }
+    }.single().declaredClass!!.methods.single {
+        it.returnTypeName == "void" && it.paramTypeNames.size == 5 &&
+            it.paramTypeNames.take(2) == listOf("android.content.Context", "java.util.List") &&
+            it.paramTypeNames.last() == "com.ss.android.ugc.aweme.feed.model.Aweme"
+    }
+    return buildMap {
+        put("videoSetup", setup.toObfsInfo())
+        put("videoPlay", play.toObfsInfo())
+        put("videoProcess", process.toObfsInfo())
+        put("videoSuccess", success.toObfsInfo())
+        put("photoDownload", photos.toObfsInfo())
+        flags.forEachIndexed { index, flag -> put("watermark$index", flag.toObfsInfo()) }
+    }
+}
