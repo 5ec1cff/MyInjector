@@ -18,6 +18,7 @@ import io.github.a13e300.myinjector.arch.hookAllBefore
 import io.github.a13e300.myinjector.arch.hookBefore
 import io.github.a13e300.myinjector.douyin.DouyinImageSave
 import io.github.a13e300.myinjector.douyin.DouyinImageSource
+import io.github.a13e300.myinjector.douyin.DouyinShare
 import io.github.a13e300.myinjector.douyin.locateDouyinEmojiDetail
 import io.github.a13e300.myinjector.douyin.locateDouyinImageDownload
 import java.io.Serializable
@@ -25,7 +26,7 @@ import java.lang.reflect.Field
 import java.lang.reflect.Modifier
 import org.luckypray.dexkit.wrap.DexMethod
 
-/** 评论表情使用抖音原生单图预览，保留动画并提供图片保存。 */
+/** 评论图片保存与表情预览，视频链接在本地生成并增强复制内容。 */
 class DouyinHandler : IHook() {
     override fun onHook() {
         if (loadPackageParam.processName != loadPackageParam.packageName) return
@@ -160,6 +161,8 @@ class DouyinHandler : IHook() {
         DexMethod(imageDownload.descriptor).getMethodInstance(classLoader).hookBefore { param ->
             param.result = imageUrls.first().get(param.thisObject)
         }
+
+        DouyinShare.install(classLoader, loadPackageParam.appInfo)
     }
 
     private fun Field.accessible() = apply { isAccessible = true }
