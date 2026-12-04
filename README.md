@@ -157,6 +157,7 @@ com.miui.securitycenter
 
 - 在 App 管理界面显示一个「保持自启动」按钮，启用可防止该 App 被权限管理服务自动移除自启动权限
 - 阻止各种危险设置的倒计时确认
+- 在充电保护页增加电池详细信息：健康度、设计容量、实际满充容量、循环次数、日期、电流、电压和温度等，见[实现说明](docs/security-center-battery-info.md)
 
 ### SystemUI
 

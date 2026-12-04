@@ -22,6 +22,7 @@ import io.github.a13e300.myinjector.arch.hookBefore
 import io.github.a13e300.myinjector.arch.hookReplace
 import io.github.a13e300.myinjector.arch.newInst
 import io.github.a13e300.myinjector.arch.newInstAs
+import io.github.a13e300.myinjector.battery.SecurityCenterBatteryInfo
 import java.lang.reflect.Method
 import java.lang.reflect.Proxy
 import kotlin.concurrent.thread
@@ -128,6 +129,7 @@ class MIUISecurityCenterHandler : IHook() {
         if (loadPackageParam.packageName == "com.miui.securitycenter") {
             hookSkipWarning()
             hookAddKeepAutoStart()
+            subHook(SecurityCenterBatteryInfo())
         }
     }
 

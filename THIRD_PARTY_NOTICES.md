@@ -1,5 +1,13 @@
 # 第三方代码说明
 
+`app/src/main/java/io/github/a13e300/myinjector/battery/` 的电池信息功能改编自
+[HyperCeiler](https://github.com/ReChronoRain/HyperCeiler)，来源提交为
+`208136a99828f634c93294ccddf18762579eb070`，原文件为 `BatteryHealth.kt` 和
+`MoreBatteryInfoNew.kt`，采用 GNU Affero General Public License v3.0 或更高版本。
+移植后使用 MyInjector 的 Hook 和 DexKit 缓存接口，独立增加信息分组，
+通过电池广播刷新，并修复将健康度属性误作循环次数的问题。
+保留上游版权声明，许可证原文位于 `licenses/LICENSE.HyperCeiler`。
+
 设置界面通过 Gradle 使用 AndroidX Compose、Material 3、Activity、Lifecycle、SavedState 和 Navigation 3，
 采用 Apache License 2.0；圆形填充图标使用 `com.composables` 的 Material Symbols Compose 库，
 其 Maven 元数据声明为 [MIT License](https://github.com/composablehorizons/composeicons/blob/main/LICENSE)。
