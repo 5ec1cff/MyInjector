@@ -22,6 +22,7 @@ import io.github.a13e300.myinjector.douyin.DouyinImageSource
 import io.github.a13e300.myinjector.douyin.DouyinForceSave
 import io.github.a13e300.myinjector.douyin.DouyinOriginalDownload
 import io.github.a13e300.myinjector.douyin.DouyinShare
+import io.github.a13e300.myinjector.douyin.DouyinVideoSize
 import io.github.a13e300.myinjector.douyin.DouyinFeature
 import io.github.a13e300.myinjector.douyin.DouyinHookConfig
 import io.github.a13e300.myinjector.douyin.DouyinSettingsDialog
@@ -66,6 +67,12 @@ internal class DouyinHandler : DynHookManager<DouyinHookConfig>() {
         }
         install(DouyinFeature.ORIGINAL_DOWNLOAD) { enabled, report ->
             DouyinOriginalDownload.install(classLoader, loadPackageParam.appInfo, enabled, report)
+        }
+        install(DouyinFeature.VIDEO_SAVE_SIZE) { enabled, report ->
+            DouyinVideoSize.install(classLoader, loadPackageParam.appInfo, enabled, {
+                currentSettings.isEnabled(DouyinFeature.ORIGINAL_DOWNLOAD) &&
+                    !hookErrors.containsKey(DouyinFeature.ORIGINAL_DOWNLOAD.key)
+            }, report)
         }
     }
 

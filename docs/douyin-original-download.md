@@ -41,4 +41,12 @@
 
 对使用无水印资源的下载器，在原生成功收尾返回后记录完成状态，并通过原生 `QmiHandler.removeMessages2` 清除消息 1 和 2。下载准备方法返回时也检查完成状态，处理成功回调早于设置延时消息的顺序。只有进入原生成功分支后才清理这些消息，实际下载失败和下载进行中的超时处理保持原逻辑。
 
+## 保存按钮显示视频大小
+
+`DouyinVideoSize` 读取视频 `play_addr` 中 `UrlModel.size` 的字节数，通过系统 `Formatter.formatShortFileSize` 格式化。无水印保存正是使用这个播放源，因此不读取带水印 `download_addr` 的大小，不请求 CDN 或分享 API。
+
+视频的长按菜单由 `LppDownloadModule` 和 `LPPSaveVideoModule` 分别处理他人及自己的作品，创建视图后在原标题后追加大小，保留强制保存标记。分享菜单覆盖 `DownloadAction.setLabel(TextView)` 和 `labelText()` 两种标题接口，在原名称下一行显示大小。`DownloadAction` 通过 `execute(Context, SharePackage)` 中的固定日志定位，不固定混淆类名。
+
+功能有独立的「显示视频大小」开关，默认启用，安装和运行时异常接入 Hook 错误汇报。为确保大小对应当前保存源，只有无水印保存开启且未记录该功能的 Hook 错误时显示；图片、直播、缺少播放地址或大小非正数时保持原名称。关闭无水印保存后，原生可能选择其他下载源，此时不显示播放源大小。显示值来自模型，可作文件大小参考，最终以实际保存文件为准。
+
 按用户要求只编译 APK，不执行自动测试、安装或设备交互测试。

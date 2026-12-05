@@ -77,6 +77,15 @@ internal fun locateDouyinDownloadPermission(bridge: DexKitBridge): ObfsInfo = br
     }
 }.single().toObfsInfo()
 
+internal fun locateDouyinDownloadAction(bridge: DexKitBridge): ObfsInfo = bridge.findMethod {
+    matcher {
+        name("execute")
+        paramTypes("android.content.Context", "com.ss.android.ugc.aweme.sharer.ui.SharePackage")
+        returnType("void")
+        usingEqStrings("DownloadAction", "downloadAction hidden but invoke ")
+    }
+}.single().toObfsInfo()
+
 internal fun locateDouyinOriginalDownload(bridge: DexKitBridge): Map<String, ObfsInfo> {
     val gallery = bridge.findMethod {
         matcher { usingEqStrings("GalleryShareHelper_<init>_mHandler") }
