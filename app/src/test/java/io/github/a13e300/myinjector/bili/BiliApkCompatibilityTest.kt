@@ -1,12 +1,22 @@
 package io.github.a13e300.myinjector.bili
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.luckypray.dexkit.DexKitBridge
 
 /** 可选的真实 APK 回归检查；样本不随仓库分发，环境变量见 docs/bilibili-compatibility.md。 */
 class BiliApkCompatibilityTest {
+    @Test
+    fun historyCanStillSwitchVersionsIn919() {
+        val apk = System.getenv("BILI_NEW_SHARE_APK")
+        val library = System.getenv("DEXKIT_HOST_LIBRARY")
+        assumeTrue("Requires the 9.19.0 APK and a host DexKit JNI library", apk != null && library != null)
+        System.load(library!!)
+        DexKitBridge.create(apk!!).use { bridge -> assertTrue(biliHistorySupportsLegacy(bridge)) }
+    }
+
     @Test
     fun locatesAvHeadlineIn919() {
         val apk = System.getenv("BILI_NEW_SHARE_APK")
@@ -53,6 +63,7 @@ class BiliApkCompatibilityTest {
             assertEquals("Lcom/bilibili/ship/theseus2/united/page/subtitle/TheseusSubtitleService;->d:Luqr1;",
                 members.getValue("serviceMedia").descriptor)
             assertEquals("Lo062\$a;->a:Ljava/lang/String;", members.getValue("target").descriptor)
+            assertEquals(10, bridge.getMethodData(members.getValue("itemConstructor").descriptor)!!.paramCount)
             assertEquals("e762", members.getValue("content").className)
             assertEquals("clickable-O2vRcR0\$default", members.getValue("clickable").memberName)
             assertEquals("Lt062;->a(Lo062;Ljava/util/List;)Lo062;", members.getValue("filter").descriptor)

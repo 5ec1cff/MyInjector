@@ -49,10 +49,8 @@ internal class BiliSubtitles(
     private val reply = field("reply")
     val subtitleService = reply.declaringClass
     private val target = field("target")
-    private val itemConstructor = target.declaringClass.declaredConstructors.single {
-        it.parameterCount == 10 && it.parameterTypes.last() == String::class.java
-    }
-        .apply { isAccessible = true }
+    private val itemConstructor = DexMethod(members.getValue("itemConstructor").descriptor)
+        .getConstructorInstance(classLoader).apply { isAccessible = true }
     private val vertexType = ownerContext.type
     private val getLocal = vertexType.methods.single { it.name == "getCompositionLocal" }
     private val localContext = classLoader.loadClass("androidx.compose.ui.platform.AndroidCompositionLocals_androidKt")
@@ -84,7 +82,12 @@ internal class BiliSubtitles(
     fun insert(callback: Any, groups: List<List<Any>>): List<List<Any>> {
         val snapshot = modernSnapshot(callback)
         val itemTarget = if (snapshot.tracks.isEmpty()) DISABLED_TARGET else TARGET
-        val item = itemConstructor.newInstance(itemTarget, snapshot.label, icon(snapshot.activity.get()!!), null, null, null, null, null, null, null)
+        val args = arrayOfNulls<Any>(itemConstructor.parameterCount).apply {
+            this[0] = itemTarget
+            this[1] = snapshot.label
+            this[2] = icon(snapshot.activity.get()!!)
+        }
+        val item = itemConstructor.newInstance(*args)
         menus[callback] = snapshot
         // 第二行是操作区，先复制再插入，保留宿主列表和其他操作的顺序。
         val rows = groups.map { row -> row.filterNot { isSubtitleItem(it) } }.toMutableList()

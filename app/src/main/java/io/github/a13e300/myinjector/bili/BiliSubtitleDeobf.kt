@@ -23,6 +23,13 @@ internal fun locateBiliSubtitles(bridge: DexKitBridge): Map<String, ObfsInfo> {
         it.usingType == FieldUsingType.Read && it.field.className == item.className &&
             it.field.typeName == "java.lang.String"
     }.field
+    val itemParams = listOf("java.lang.String", "java.lang.String", "androidx.compose.ui.graphics.ImageBitmap",
+        "java.lang.String", "org.jetbrains.compose.resources.DrawableResource", "java.lang.String",
+        "java.lang.String", "java.util.ArrayList", "java.lang.String", "java.lang.String")
+    // 9.22 在末尾增加了 sourceGroup，不选带默认参数位的构造函数。
+    val itemConstructor = item.declaredClass!!.methods.single {
+        it.isConstructor && (it.paramTypeNames == itemParams || it.paramTypeNames == itemParams + "java.lang.String")
+    }
     val click = menu.declaredClass!!.methods.single {
         it.paramTypeNames == listOf(item.className) && it.returnTypeName == "boolean"
     }
@@ -61,9 +68,9 @@ internal fun locateBiliSubtitles(bridge: DexKitBridge): Map<String, ObfsInfo> {
     val toolbarGroup = bridge.findMethod { matcher {
         declaredClass(toolbarGroupClass); name("invokeSuspend"); paramTypes("java.lang.Object")
     } }.single()
-    val toolbarItem = bridge.findMethod { matcher {
-        usingEqStrings("com.bilibili.playerbizcommonv2.widget.setting.channel.VideoSettingButtonComponent.SettingItem (VideoSettingButtonComponent.kt:61)")
-    } }.single()
+    val toolbarItemInfo = locateBiliInterfaceTrace(bridge,
+        "com.bilibili.playerbizcommonv2.widget.setting.channel.VideoSettingButtonComponent.SettingItem (VideoSettingButtonComponent.kt:61)")
+    val toolbarItem = bridge.getMethodData(toolbarItemInfo.descriptor)!!
     val toolbarClickable = toolbarItem.invokes.single {
         it.className == "com.bilibili.compose.utils.ModifierUtilsKt" && it.methodName == "clickableNoInteraction\$default"
     }
@@ -77,7 +84,8 @@ internal fun locateBiliSubtitles(bridge: DexKitBridge): Map<String, ObfsInfo> {
         "loading" to stateFields.first { it.typeName == "boolean" }.toObfsInfo(),
         "error" to stateFields.single { it.typeName == "java.lang.Throwable" }.toObfsInfo(),
         "reply" to field(serviceName, reply.className).toObfsInfo(),
-        "target" to target.toObfsInfo(), "content" to content.toObfsInfo(), "clickable" to clickable.toObfsInfo(),
+        "target" to target.toObfsInfo(), "itemConstructor" to itemConstructor.toObfsInfo(),
+        "content" to content.toObfsInfo(), "clickable" to clickable.toObfsInfo(),
         "filter" to filter.toObfsInfo(),
         "channelItems" to field(filter.returnTypeName, "java.util.List").toObfsInfo(),
         "toolbarContext" to field(toolbar, "androidx.fragment.app.FragmentActivity").toObfsInfo(),
@@ -93,7 +101,7 @@ internal fun locateBiliSubtitles(bridge: DexKitBridge): Map<String, ObfsInfo> {
 internal fun biliSubtitleMembers(creator: ObfsTableCreator): Map<String, ObfsInfo> {
     val found by lazy { locateBiliSubtitles(creator.bridge) }
     return listOf("menu", "click", "dismiss", "callbackOwner", "ownerMedia", "serviceMedia", "ownerContext",
-        "state", "loading", "error", "reply", "target", "content", "clickable", "filter", "channelItems",
+        "state", "loading", "error", "reply", "target", "itemConstructor", "content", "clickable", "filter", "channelItems",
         "toolbarContext", "toolbarContainer", "toolbarGroup", "toolbarGroupOwner", "toolbarItem", "toolbarClickable",
         "legacyContainer").associateWith { key ->
         creator.create("subtitle.$key") { found.getValue(key) }

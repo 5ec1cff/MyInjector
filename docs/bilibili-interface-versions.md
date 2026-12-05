@@ -25,6 +25,10 @@
 | 我的页面 / mine | `dd.wide_mine_v2` 和设备类型判断后的最终 Lazy | 按这个 Lazy 的实例覆盖最终值，可在手机上测试 V2 |
 | 评论框架 / comments | `comment.kntr.enabled`、`comment.kntr.route.enabled`、`comment.kntr.story.enabled`、`comment.kntr.landscape.enabled` | 一个选项统一控制普通评论、路由、竖屏和横屏场景；旧版仍可能使用 comment2 或 comment3 |
 
+9.22.0 已移除原生历史页和 `history.history_use_cmp`。该版本的历史记录选项标为
+「仅支持新版，无法切换」，保留原配置，并继续观测新版页面；9.19.0 仍可切换。
+Compose 渲染入口按完整组件名和源码文件名定位，忽略源码行号变化。
+
 入口位于 `BiliInterfaceVersions.install`，在其他业务 Hook 加载之前安装。
 普通配置经过 `DeviceDecision.getBoolean`，Kotlin 配置经过 `IDeviceDecisionKt.getBool/getString`
 及其默认参数入口；只修改表中的键。开屏资源工厂还直接使用 `GDeviceDecision`，

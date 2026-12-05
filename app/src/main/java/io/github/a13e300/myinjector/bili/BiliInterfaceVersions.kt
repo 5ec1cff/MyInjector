@@ -55,7 +55,13 @@ internal class BiliInterfaceVersions(
         }.onFailure { error ->
             listOf(BiliInterfaceComponent.COMMENTS, BiliInterfaceComponent.VIDEO).forEach { fail(it, "KDeviceDecision", error) }
         }
+        attempt(BiliInterfaceComponent.HISTORY, "检查历史版本切换能力") {
+            if (!biliHistorySupportsLegacy(creator.bridge)) {
+                state.unavailable(BiliInterfaceComponent.HISTORY, "宿主已移除旧版历史页，仅支持新版，无法切换；保留已保存选项")
+            }
+        }
         BiliInterfaceComponent.entries.forEach { component ->
+            if (!state.canSelect(component)) return@forEach
             attempt(component, "处理配置读取方") {
                 component.decisionKeys.forEach { key ->
                     val readers = creator.bridge.findMethod { matcher { usingEqStrings(key) } }

@@ -17,6 +17,7 @@ class SettingsCatalogTest {
             "marketSuperMinimalMode",
             "marketSimplifyUpdates",
             "miuiHomeOpenAospSettings", "miuiHomeDragKill", "miuiHomeDisablePreLaunch",
+            "miuiHomeSidebarSwipeLaunch",
         )
         assertEquals(expected, all.map { it.key }.toSet())
         assertEquals(expected.size, all.size)

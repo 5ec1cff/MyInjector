@@ -54,6 +54,7 @@ internal class BiliSettingsDialog(ctx: Context, private val handler: BiliHandler
             return
         }
         BiliInterfaceComponent.entries.find { it.settingKey == setting.key }?.let { component ->
+            setting.isEnabled = handler.interfaceState.canSelect(component)
             val summary = handler.interfaceState.summary(component, handler.settings.interfaceMode(component))
             setting.summary = if (handler.interfaceState.hasError(component)) {
                 SpannableStringBuilder(summary).apply {
@@ -82,6 +83,7 @@ internal class BiliSettingsDialog(ctx: Context, private val handler: BiliHandler
 
     override fun onSettingClicked(setting: SettingItem): Boolean {
         val component = BiliInterfaceComponent.entries.find { it.settingKey == setting.key } ?: return false
+        if (!handler.interfaceState.canSelect(component)) return false
         lateinit var dialog: Dialog
         dialog = showInjectorComposeDialog(context, component.title, listOf(ModernInjectedDialogAction("取消"))) {
             Column {

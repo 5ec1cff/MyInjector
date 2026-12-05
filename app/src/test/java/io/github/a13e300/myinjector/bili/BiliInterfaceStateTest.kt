@@ -35,4 +35,22 @@ class BiliInterfaceStateTest {
         assertTrue(state.hasError(BiliInterfaceComponent.MINE))
         assertFalse(state.hasError(BiliInterfaceComponent.SEARCH))
     }
+
+    @Test
+    fun removedLegacyPageDisablesChoiceWithoutInventingPageObservation() {
+        val component = BiliInterfaceComponent.HISTORY
+        val config = BiliHookConfig().withInterfaceMode(component, BiliInterfaceMode.OLD)
+        val state = BiliInterfaceState(config)
+        state.unavailable(component, "宿主已移除旧版历史页，仅支持新版")
+        assertFalse(state.canSelect(component))
+        assertTrue(state.canSelect(BiliInterfaceComponent.SEARCH))
+        assertFalse(state.hasError(component))
+        val summary = state.summary(component, BiliInterfaceMode.OLD)
+        assertTrue(summary.contains("已保存：强制旧版"))
+        assertTrue(summary.contains("实际页面：未观测"))
+        assertTrue(summary.contains("宿主已移除旧版历史页"))
+        state.displayed(component, true)
+        assertTrue(state.summary(component, BiliInterfaceMode.OLD).contains("实际页面：新版"))
+        assertEquals(BiliInterfaceMode.OLD, config.interfaceMode(component))
+    }
 }

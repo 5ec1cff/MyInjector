@@ -8,6 +8,7 @@ internal class BiliInterfaceState(config: BiliHookConfig) {
     private val selections = ConcurrentHashMap<BiliInterfaceComponent, ConcurrentHashMap<String, Boolean>>()
     private val pages = ConcurrentHashMap<BiliInterfaceComponent, Set<Boolean>>()
     private val errors = ConcurrentHashMap.newKeySet<BiliInterfaceComponent>()
+    private val unavailableReasons = ConcurrentHashMap<BiliInterfaceComponent, String>()
 
     fun selected(component: BiliInterfaceComponent, key: String, new: Boolean) {
         selections.computeIfAbsent(component) { ConcurrentHashMap() }[key] = new
@@ -19,15 +20,17 @@ internal class BiliInterfaceState(config: BiliHookConfig) {
 
     fun failed(component: BiliInterfaceComponent) { errors += component }
     fun hasError(component: BiliInterfaceComponent): Boolean = component in errors
+    fun unavailable(component: BiliInterfaceComponent, reason: String) { unavailableReasons[component] = reason }
+    fun canSelect(component: BiliInterfaceComponent): Boolean = !unavailableReasons.containsKey(component)
 
     fun summary(component: BiliInterfaceComponent, saved: BiliInterfaceMode): String = buildString {
         append("已保存：${saved.title}")
-        if (saved != activeModes.getValue(component)) {
+        if (canSelect(component) && saved != activeModes.getValue(component)) {
             append("（待重启；本次：${activeModes.getValue(component).title}）")
         }
         append("\n实际页面：${versions(pages[component].orEmpty())}")
         append("；入口选择：${versions(selections[component]?.values?.toSet().orEmpty())}")
-        append("\n${component.description}；修改后重启生效")
+        append("\n${unavailableReasons[component] ?: "${component.description}；修改后重启生效"}")
         if (hasError(component)) append("\n存在问题，请查看 Hook 错误")
     }
 
