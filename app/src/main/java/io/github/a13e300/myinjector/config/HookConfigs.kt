@@ -164,6 +164,7 @@ object HookConfigs {
             .setOpenAospSettings(prefs.getBoolean("miuiHomeOpenAospSettings", false))
             .setDragKill(prefs.getBoolean("miuiHomeDragKill", false))
             .setDisablePreLaunch(prefs.getBoolean("miuiHomeDisablePreLaunch", false))
+            .setSidebarSwipeLaunch(prefs.getBoolean("miuiHomeSidebarSwipeLaunch", false))
             .build()
     }
 }

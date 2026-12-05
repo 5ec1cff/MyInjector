@@ -38,7 +38,8 @@ object SettingsSchema {
         "miuihome" to linkedMapOf<String, Any>(
             "miuiHomeOpenAospSettings" to false,
             "miuiHomeDragKill" to false,
-            "miuiHomeDisablePreLaunch" to false
+            "miuiHomeDisablePreLaunch" to false,
+            "miuiHomeSidebarSwipeLaunch" to false
         )
     )
     val defaults = groups.values.flatMap { it.entries }.associate { it.key to it.value }

@@ -10,4 +10,5 @@ message MiuiHomeConfig {
   optional bool openAospSettings = 1;
   optional bool dragKill = 2;
   optional bool disablePreLaunch = 3;
+  optional bool sidebarSwipeLaunch = 4;
 }

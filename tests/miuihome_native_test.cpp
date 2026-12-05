@@ -1,4 +1,5 @@
 #include "config_snapshot.h"
+#include "sidebar_state.h"
 #include "gesture_state.h"
 #include "sha256.h"
 #include <assert.h>
@@ -14,6 +15,39 @@ static Task task(int id, int user, const char *package) {
     return value;
 }
 int main() {
+    // 退到边缘、重新划出、再次收回必须属于同一代次，且有明确的距离容差。
+    miuihome::SidebarGesture sidebar;
+    sidebar.begin(11, 280, 900, 1000);
+    sidebar.take(1200, 3);
+    assert(sidebar.visible && !sidebar.right);
+    assert(sidebar.move(28, 900, 1010) == 0);
+    assert(sidebar.move(27, 900, 1020) == -1);
+    assert(!sidebar.visible && sidebar.owned && sidebar.generation == 11);
+    assert(sidebar.move(250, 900, 1100) == 0);
+    assert(sidebar.tick(2000) == 0); // 尚未达到重新划出的距离。
+    assert(sidebar.move(250, 900, 2000) == 0);
+    assert(sidebar.move(280, 900, 2010) == 0);
+    assert(sidebar.move(280, 900, 2020) == 0);
+    assert(sidebar.tick(2069) == 0);
+    assert(sidebar.tick(2070) == 1);
+    assert(sidebar.move(27, 900, 2080) == -1);
+    assert(sidebar.move(280, 900, 2090) == 0);
+    assert(sidebar.tick(2689) == 0);
+    assert(sidebar.tick(2690) == 1); // 没有新 MOVE 时也能重新展开。
+    sidebar.canceled = true;
+    assert(sidebar.move(0, 900, 2700) == 0);
+    sidebar.begin(12, 920, 900, 3000);
+    sidebar.take(1200, 3);
+    assert(sidebar.right);
+    assert(sidebar.move(1172, 900, 3010) == 0);
+    assert(sidebar.move(1173, 900, 3020) == -1);
+    sidebar.down = false;
+    assert(sidebar.move(900, 900, 3030) == 0);
+    assert(sidebar.tick(4000) == 0); // 结束后不能由计时器再次展开。
+    sidebar.begin(13, 5, 900, 5000);
+    sidebar.x = 800;
+    sidebar.take(1200, 3);
+    assert(!sidebar.right); // 划过屏幕中线也不能改变起始侧。
     ConfigSnapshot config;
     assert(config.mask == 0);
     assert(!config.accept(1, 3, 0));
@@ -97,5 +131,5 @@ int main() {
         large.update(block, sizeof(block));
     large.finish(digest);
     assert(strcmp(digest, "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0") == 0);
-    puts("通过：配置版本/乱序拒绝、手势计时/取消/身份/代次、SHA-256 流式计算");
+    puts("通过：配置版本/乱序拒绝、手势计时/取消/身份/代次、侧边手势容差/重复展开/起始侧、SHA-256 流式计算");
 }

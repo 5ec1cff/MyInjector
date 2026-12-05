@@ -55,5 +55,6 @@ internal fun moduleSettingsSections(): List<SettingsSectionSpec> = listOf(
         SettingsItemSpec.Switch("miuihome", "miuiHomeOpenAospSettings", "打开原生应用信息", "最近任务长按应用菜单里的设置按钮时打开原生应用信息页", false),
         SettingsItemSpec.Switch("miuihome", "miuiHomeDragKill", "划卡强杀进程", "最近任务卡片拖动悬停 700ms 后继续划动时强制停止应用进程", false),
         SettingsItemSpec.Switch("miuihome", "miuiHomeDisablePreLaunch", "禁用应用预启动", "禁用 MIUI 桌面的应用预启动逻辑", false),
+        SettingsItemSpec.Switch("miuihome", "miuiHomeSidebarSwipeLaunch", "侧边工具箱滑动选择", "侧滑停顿后直接展开，滑到应用松手打开小窗；悬停展开菜单。需启用桌面和手机管家作用域，并将侧滑停顿设为侧边工具箱", false),
     )),
 )

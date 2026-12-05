@@ -28,6 +28,7 @@ import java.lang.reflect.Proxy
 import kotlin.concurrent.thread
 
 class MIUISecurityCenterHandler : IHook() {
+    private val sidebarSwipeLaunch = SidebarSwipeLaunch()
     companion object {
         private val URI = Uri.parse("content://com.lbe.security.miui.permmgr/active")
         private val PERM_MGR_URI = Uri.parse("content://com.lbe.security.miui.permmgr")
@@ -130,7 +131,13 @@ class MIUISecurityCenterHandler : IHook() {
             hookSkipWarning()
             hookAddKeepAutoStart()
             subHook(SecurityCenterBatteryInfo())
+            subHook(sidebarSwipeLaunch)
         }
+    }
+
+    override fun onUnhook(): Boolean {
+        sidebarSwipeLaunch.onUnhook()
+        return true
     }
 
     private fun hookSkipWarning() = runCatching {

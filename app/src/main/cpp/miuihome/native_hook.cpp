@@ -2,6 +2,7 @@
 #include "lsposed_hook_backend.h"
 #include "native_broadcast.h"
 #include "runtime_profile.h"
+#include "sidebar_gesture.h"
 #include <android/log.h>
 #include <atomic>
 #include <dlfcn.h>
@@ -407,6 +408,8 @@ bool install(const Images &images) {
     __android_log_print(ANDROID_LOG_INFO, kTag, "dynamic native hooks ready: dart=%p launcher=%p controller.task=%#x menu.cid=%#x",
                         reinterpret_cast<void *>(dartBase), reinterpret_cast<void *>(launcherBase),
                         profile.dart.controllerTask, profile.dart.menuStateCid);
+    if (!InstallSidebarGesture(images.launcher.path, launcherBase, handle))
+        __android_log_print(ANDROID_LOG_WARN, kTag, "sidebar gesture hooks unavailable");
     return true;
 }
 
