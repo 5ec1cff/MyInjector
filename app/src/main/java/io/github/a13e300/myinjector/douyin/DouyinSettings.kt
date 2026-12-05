@@ -10,7 +10,7 @@ internal enum class DouyinFeature(val key: String, val title: String, val summar
     BETTER_SHARE("betterShare", "增强分享",
         "复制视频或图文的作者、完整文案和无追踪参数的原始链接，同时提供 HTML"),
     FORCE_SAVE("forceSave", "强制保存视频和图文",
-        "启用长按菜单中置灰的保存项，并追加「（强制）」"),
+        "启用长按菜单中置灰的保存项，并追加「（强制）」；处理视频下载前的作者关闭下载提示"),
     ORIGINAL_DOWNLOAD("originalDownload", "无水印保存视频和图文",
         "视频使用播放源并跳过水印及片尾合成，图文使用无水印图片源"),
     VIDEO_SAVE_SIZE("showVideoSize", "显示视频大小",

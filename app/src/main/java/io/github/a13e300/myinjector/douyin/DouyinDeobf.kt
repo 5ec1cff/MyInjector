@@ -86,6 +86,24 @@ internal fun locateDouyinDownloadAction(bridge: DexKitBridge): ObfsInfo = bridge
     }
 }.single().toObfsInfo()
 
+internal fun locateDouyinRealDownload(bridge: DexKitBridge, actionClass: String): ObfsInfo = bridge.findMethod {
+    matcher {
+        declaredClass(actionClass)
+        paramTypes("com.ss.android.ugc.aweme.sharer.ui.SharePackage")
+        returnType("void")
+        usingEqStrings("realDownload")
+    }
+}.single().toObfsInfo()
+
+internal fun locateDouyinDownloadStatusResult(bridge: DexKitBridge): ObfsInfo = bridge.findMethod {
+    matcher {
+        name("accept")
+        paramTypes("java.lang.Object")
+        returnType("void")
+        usingEqStrings("download_test", "resp status", "该视频已删除")
+    }
+}.single().toObfsInfo()
+
 internal fun locateDouyinOriginalDownload(bridge: DexKitBridge): Map<String, ObfsInfo> {
     val gallery = bridge.findMethod {
         matcher { usingEqStrings("GalleryShareHelper_<init>_mHandler") }
