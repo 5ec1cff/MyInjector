@@ -10,21 +10,21 @@ import io.github.a13e300.myinjector.arch.call
 import io.github.a13e300.myinjector.arch.findClass
 import io.github.a13e300.myinjector.arch.hook
 import io.github.a13e300.myinjector.arch.hookAfter
-import io.github.a13e300.myinjector.logE
 import org.luckypray.dexkit.wrap.DexMethod
 
 /** 只在长按菜单的保存入口放行下载权限，并标出原本不可保存的项目。 */
 internal object DouyinForceSave {
     private class Scope(var awemeId: String? = null, var wasBlocked: Boolean = false)
 
-    fun install(loader: ClassLoader, appInfo: ApplicationInfo) {
+    fun install(loader: ClassLoader, appInfo: ApplicationInfo,
+                enabled: () -> Boolean, reportError: (Throwable) -> Unit) {
         val info = ObfsTableCreator("douyin_force_save", 1, appInfo = appInfo).use { creator ->
             creator.create("permission") { locateDouyinDownloadPermission(it) }.also { creator.persist() }
         }
         val permission = DexMethod(info.descriptor).getMethodInstance(loader)
         val resultClass = permission.returnType
         val state = resultClass.declaredFields.single { it.type.isEnum }.apply { isAccessible = true }
-        val normal = state.type.enumConstants.single { (it as Enum<*>).name == "NORMAL" }
+        val normal = requireNotNull(state.type.enumConstants).single { (it as Enum<*>).name == "NORMAL" }
         val resultConstructor = resultClass.declaredConstructors.single {
             it.parameterCount == 2 && it.parameterTypes[0] == state.type
         }.apply { isAccessible = true }
@@ -32,7 +32,7 @@ internal object DouyinForceSave {
         val id = awemeClass.getDeclaredField("aid").apply { isAccessible = true }
         val module = loader.findClass(
             "com.ss.android.ugc.aweme.feed.long_press_panel.modules.business.homepage.LppDownloadModule")
-        val getAweme = module.superclass.declaredMethods.single {
+        val getAweme = requireNotNull(module.superclass).declaredMethods.single {
             it.parameterCount == 0 && it.returnType == awemeClass
         }.apply { isAccessible = true }
         val createView = module.declaredMethods.single {
@@ -49,12 +49,13 @@ internal object DouyinForceSave {
             val stack = scopes.get() ?: ArrayDeque<Scope>().also { scopes.set(it) }
             stack.addLast(scope)
             runCatching {
+                if (!enabled()) return@runCatching
                 val post = getAweme.invoke(instance) ?: return@runCatching
                 if (post.call("isLive") == true) return@runCatching
                 val isPhoto = post.call("isImage") == true || post.call("isMultiImage") == true
                 if (!isPhoto && post.call("getVideo") == null) return@runCatching
                 scope.awemeId = (id.get(post) as? String)?.takeIf { it.isNotEmpty() }
-            }.onFailure { logE("enter Douyin force save", it) }
+            }.onFailure(reportError)
         }
 
         fun leave(): Scope? {
@@ -67,12 +68,14 @@ internal object DouyinForceSave {
         permission.hookAfter { param ->
             val scope = scopes.get()?.lastOrNull() ?: return@hookAfter
             val target = scope.awemeId ?: return@hookAfter
-            if (id.get(param.args[0]) != target) return@hookAfter
-            val result = param.result ?: return@hookAfter
-            if ((state.get(result) as Enum<*>).name == "NORMAL") return@hookAfter
-            scope.wasBlocked = true
-            // 创建新的结果，不修改原生可能复用的权限对象或作品数据。
-            param.result = resultConstructor.newInstance(normal, null)
+            runCatching {
+                if (id.get(param.args[0]) != target) return@runCatching
+                val result = param.result ?: return@runCatching
+                if ((state.get(result) as Enum<*>).name == "NORMAL") return@runCatching
+                scope.wasBlocked = true
+                // 创建新的结果，不修改原生可能复用的权限对象或作品数据。
+                param.result = resultConstructor.newInstance(normal, null)
+            }.onFailure(reportError)
         }
 
         createView.hook(before = { param ->
@@ -81,9 +84,11 @@ internal object DouyinForceSave {
             val scope = leave() ?: return@hook
             if (!scope.wasBlocked) return@hook
             val view = param.result as? View ?: return@hook
-            val title = view.call("getTitleTextView") as TextView
-            title.text = "${title.text}（强制）"
-            view.contentDescription = title.text
+            runCatching {
+                val title = view.call("getTitleTextView") as TextView
+                title.text = "${title.text}（强制）"
+                view.contentDescription = title.text
+            }.onFailure(reportError)
         })
         // 原生执行动作还会再次检查同一权限，点击期间也只放行当前作品。
         click.hook(before = { param -> enter(param.thisObject) }, after = { leave() })

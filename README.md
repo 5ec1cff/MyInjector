@@ -197,7 +197,8 @@ Rust/Flutter 桌面通过 LSPosed 的 HYOS native 注入支持，初始适配版
 com.ss.android.ugc.aweme
 ```
 
-- 评论表情使用普通单图预览，支持播放和保存动图。优先下载模型提供的下载资源，HEIF、GIF、WebP、PNG、JPEG 均直接保存源文件，不转码或缩放。作用域开启后直接生效，暂不提供功能开关。适配抖音 41.2.0，见[实现说明](docs/douyin-comment-emoji.md)。
+- 设置页「通用」分类首项为「MyInjector 设置」，可独立开关下列功能，默认全部启用。修改后对新页面和后续操作生效，已开始的下载继续完成；支持查看、复制和分享本次启动的 Hook 错误。见[设置说明](docs/douyin-settings.md)。
+- 评论表情使用普通单图预览，支持播放和保存动图。优先下载模型提供的下载资源，HEIF、GIF、WebP、PNG、JPEG 均直接保存源文件，不转码或缩放。适配抖音 41.2.0，见[实现说明](docs/douyin-comment-emoji.md)。
 - 普通评论图片保存使用 `origin_url` 中的无水印原图，沿用抖音原生保存流程。
 - 视频／图文页面长按菜单中的置灰保存项可强制启用，并在原名称后追加「（强制）」。只在该入口放行当前作品的下载权限，继续使用原生保存流程。见[实现说明](docs/douyin-force-save.md)。
 - 视频下载使用无水印播放源，跳过本地水印和片尾合成；图文图片优先使用 `watermarkFreeDownloadUrlList`，其次使用 `urlList`，备用下载地址也使用同一无水印列表。见[下载说明](docs/douyin-original-download.md)。

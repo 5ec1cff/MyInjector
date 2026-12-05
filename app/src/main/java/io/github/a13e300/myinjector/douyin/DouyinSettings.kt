@@ -1,0 +1,34 @@
+package io.github.a13e300.myinjector.douyin
+
+import org.json.JSONObject
+
+internal enum class DouyinFeature(val key: String, val title: String, val summary: String) {
+    COMMENT_EMOJI("openStickerAsImage", "用图片方式打开评论表情",
+        "使用普通图片预览评论表情，支持查看动图，并直接保存 HEIF、GIF 等原文件"),
+    COMMENT_ORIGINAL("saveOriginalCommentImage", "保存无水印评论原图",
+        "普通评论图片使用 origin_url 保存"),
+    BETTER_SHARE("betterShare", "增强分享",
+        "复制视频或图文的作者、完整文案和无追踪参数的原始链接，同时提供 HTML"),
+    FORCE_SAVE("forceSave", "强制保存视频和图文",
+        "启用长按菜单中置灰的保存项，并追加「（强制）」"),
+    ORIGINAL_DOWNLOAD("originalDownload", "无水印保存视频和图文",
+        "视频使用播放源并跳过水印及片尾合成，图文使用无水印图片源"),
+}
+
+internal data class DouyinHookConfig(
+    private val enabled: Set<DouyinFeature> = DouyinFeature.entries.toSet(),
+) {
+    fun isEnabled(feature: DouyinFeature): Boolean = feature in enabled
+
+    fun withFeature(feature: DouyinFeature, value: Boolean) =
+        copy(enabled = if (value) enabled + feature else enabled - feature)
+
+    fun toJson(): JSONObject = JSONObject().apply {
+        DouyinFeature.entries.forEach { put(it.key, isEnabled(it)) }
+    }
+
+    companion object {
+        fun fromJson(json: JSONObject) = DouyinHookConfig(
+            DouyinFeature.entries.filter { json.optBoolean(it.key, true) }.toSet())
+    }
+}

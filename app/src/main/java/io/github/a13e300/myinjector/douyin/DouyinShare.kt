@@ -10,7 +10,6 @@ import io.github.a13e300.myinjector.arch.ObfsTableCreator
 import io.github.a13e300.myinjector.arch.call
 import io.github.a13e300.myinjector.arch.findClass
 import io.github.a13e300.myinjector.arch.hookBefore
-import io.github.a13e300.myinjector.logE
 import org.luckypray.dexkit.wrap.DexField
 import org.luckypray.dexkit.wrap.DexMethod
 
@@ -42,7 +41,8 @@ internal fun formatDouyinShare(author: String?, description: String?, id: String
 
 /** 在链接复制入口直接写剪贴板，跳过分享服务和短链接生成。 */
 internal object DouyinShare {
-    fun install(loader: ClassLoader, appInfo: ApplicationInfo) {
+    fun install(loader: ClassLoader, appInfo: ApplicationInfo,
+                enabled: () -> Boolean, reportError: (Throwable) -> Unit) {
         val (copyInfo, awemeInfo, photoTitleInfo, photoBodyInfo) =
             ObfsTableCreator("douyin_share", 1, appInfo = appInfo).use { creator ->
                 val copy = creator.create("copy") { locateDouyinCopyLink(it) }
@@ -63,17 +63,17 @@ internal object DouyinShare {
         val author = awemeClass.getDeclaredField("author").apply { isAccessible = true }
         val nickname = author.type.getDeclaredField("nickname").apply { isAccessible = true }
 
-        copy.hookBefore { param ->
-            val sharePackage = param.args[1]
-            if (!aweme.declaringClass.isInstance(sharePackage)) return@hookBefore
-            val post = aweme.get(sharePackage) ?: return@hookBefore
-            if (post.call("isLive") == true) return@hookBefore
-            val isPhoto = post.call("isImage") == true || post.call("isMultiImage") == true
-            if (!isPhoto && post.call("getVideo") == null) return@hookBefore
-            val context = param.args[0] as Context
-            // 识别为视频或图文后，即使复制失败也不回退到联网生成短链接。
-            param.result = null
+        copy.hookBefore(cond = enabled) { param ->
             runCatching {
+                val sharePackage = param.args[1]
+                if (!aweme.declaringClass.isInstance(sharePackage)) return@runCatching
+                val post = aweme.get(sharePackage) ?: return@runCatching
+                if (post.call("isLive") == true) return@runCatching
+                val isPhoto = post.call("isImage") == true || post.call("isMultiImage") == true
+                if (!isPhoto && post.call("getVideo") == null) return@runCatching
+                val context = param.args[0] as Context
+                // 识别为视频或图文后，即使复制失败也不回退到联网生成短链接。
+                param.result = null
                 val name = author.get(post)?.let { nickname.get(it) as? String }
                 // 图文标题是 desc 中标记的一段文字，原生方法同时处理标题后的分隔符。
                 val title = if (isPhoto) photoTitle.invoke(null, post) as? String else null
@@ -84,8 +84,8 @@ internal object DouyinShare {
                     .setPrimaryClip(ClipData.newHtmlText("抖音作品", content.text, content.html))
                 Toast.makeText(context, "已复制", Toast.LENGTH_SHORT).show()
             }.onFailure {
-                logE("copy Douyin post link", it)
-                Toast.makeText(context, "复制失败", Toast.LENGTH_SHORT).show()
+                reportError(it)
+                Toast.makeText(param.args[0] as Context, "复制失败", Toast.LENGTH_SHORT).show()
             }
         }
     }

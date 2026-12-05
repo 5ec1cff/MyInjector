@@ -8,7 +8,6 @@ import io.github.a13e300.myinjector.arch.findClass
 import io.github.a13e300.myinjector.arch.hook
 import io.github.a13e300.myinjector.arch.hookAfter
 import io.github.a13e300.myinjector.arch.hookBefore
-import io.github.a13e300.myinjector.logE
 import org.luckypray.dexkit.wrap.DexField
 import org.luckypray.dexkit.wrap.DexMethod
 import java.lang.reflect.Field
@@ -20,7 +19,8 @@ internal object DouyinOriginalDownload {
     private const val COMPLETED = "io.github.a13e300.myinjector.douyin.DOWNLOAD_COMPLETED"
     private class VideoScope(val post: Any, val video: Any)
 
-    fun install(loader: ClassLoader, appInfo: ApplicationInfo) {
+    fun install(loader: ClassLoader, appInfo: ApplicationInfo,
+                enabled: () -> Boolean, reportError: (Throwable) -> Unit) {
         val info = ObfsTableCreator("douyin_original_download", 1, appInfo = appInfo).use { creator ->
             val found by lazy { locateDouyinOriginalDownload(creator.bridge) }
             val keys = listOf("videoSetup", "videoPlay", "videoProcess", "videoSuccess", "photoDownload",
@@ -68,8 +68,13 @@ internal object DouyinOriginalDownload {
             if (param.thisObject === current.post) param.result = current.video
         }
         setup.hook(before = { param ->
-            if (param.args[0] != true) return@hook
             runCatching {
+                val gallery = requireNotNull(setupGallery.get(param.thisObject))
+                var original by extraField(gallery, ORIGINAL, false)
+                var completed by extraField(gallery, COMPLETED, false)
+                original = false
+                completed = false
+                if (!enabled() || param.args[0] != true) return@runCatching
                 val post = setupPost.get(param.thisObject) ?: return@runCatching
                 val video = getVideo.invoke(post) ?: return@runCatching
                 val origin = play.invoke(video) ?: return@runCatching
@@ -82,38 +87,40 @@ internal object DouyinOriginalDownload {
                 hasWatermark.setBoolean(copy, false)
                 misc.set(copy, null)
                 // 只给本次异步下载的准备过程提供副本，不改播放页面持有的模型。
-                val gallery = requireNotNull(setupGallery.get(param.thisObject))
-                var original by extraField(gallery, ORIGINAL, false)
                 original = true
-                var completed by extraField(gallery, COMPLETED, false)
-                completed = false
                 scope.set(VideoScope(post, copy))
-            }.onFailure { logE("prepare Douyin original video", it) }
+            }.onFailure(reportError)
         }, after = { param ->
             scope.remove()
-            val gallery = requireNotNull(setupGallery.get(param.thisObject))
-            val completed by extraField(gallery, COMPLETED, false)
-            // 快速完成时，成功回调可能先于原生设置超时消息。
-            if (completed) clearTimeouts(gallery)
+            runCatching {
+                val gallery = requireNotNull(setupGallery.get(param.thisObject))
+                val completed by extraField(gallery, COMPLETED, false)
+                // 快速完成时，成功回调可能先于原生设置超时消息。
+                if (completed) clearTimeouts(gallery)
+            }.onFailure(reportError)
         })
 
         method("videoSuccess").hookAfter { param ->
             if (param.throwable != null) return@hookAfter
-            val gallery = param.thisObject
-            val original by extraField(gallery, ORIGINAL, false)
-            if (!original) return@hookAfter
-            var completed by extraField(gallery, COMPLETED, false)
-            completed = true
-            // 原生成功分支只清理消息 1，消息 2 会在 60 秒后误报失败。
-            clearTimeouts(gallery)
+            runCatching {
+                val gallery = param.thisObject
+                val original by extraField(gallery, ORIGINAL, false)
+                if (!original) return@runCatching
+                var completed by extraField(gallery, COMPLETED, false)
+                completed = true
+                // 原生成功分支只清理消息 1，消息 2 会在 60 秒后误报失败。
+                clearTimeouts(gallery)
+            }.onFailure(reportError)
         }
 
         process.hookBefore { param ->
-            val gallery = requireNotNull(processGallery.get(param.thisObject))
-            val original by extraField(gallery, ORIGINAL, false)
-            if (!original) return@hookBefore
-            // 原生还有本地水印合成，这三个标记分别控制水印和片尾等处理。
-            flags.forEach { it.setBoolean(gallery, false) }
+            runCatching {
+                val gallery = requireNotNull(processGallery.get(param.thisObject))
+                val original by extraField(gallery, ORIGINAL, false)
+                if (!original) return@runCatching
+                // 原生还有本地水印合成，这三个标记分别控制水印和片尾等处理。
+                flags.forEach { it.setBoolean(gallery, false) }
+            }.onFailure(reportError)
         }
 
         val imageClass = loader.findClass("com.ss.ugc.aweme.ImageUrlStruct")
@@ -121,7 +128,7 @@ internal object DouyinOriginalDownload {
         val imageUrls = imageClass.getField("urlList")
         val imageDownload = imageClass.getField("downloadUrlList")
         val watermarkFree = imageClass.getField("watermarkFreeDownloadUrlList")
-        method("photoDownload").hookBefore { param ->
+        method("photoDownload").hookBefore(cond = enabled) { param ->
             runCatching {
                 val images = param.args[1] as List<*>
                 param.args[1] = images.map { image ->
@@ -135,7 +142,7 @@ internal object DouyinOriginalDownload {
                         watermarkFree.set(it, urls)
                     }
                 }
-            }.onFailure { logE("prepare Douyin original photos", it) }
+            }.onFailure(reportError)
         }
     }
 

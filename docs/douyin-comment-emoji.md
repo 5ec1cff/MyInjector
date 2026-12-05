@@ -1,6 +1,6 @@
 # 抖音评论图片与表情
 
-在抖音 `com.ss.android.ugc.aweme` 的主进程加载 `DouyinHandler`。开启模块作用域并重启抖音后直接生效，没有额外功能开关。当前分析和适配样本为 41.2.0（410201）。
+在抖音 `com.ss.android.ugc.aweme` 的主进程加载 `DouyinHandler`。功能默认启用，可在应用内 [MyInjector 设置](douyin-settings.md) 独立控制评论表情预览和普通评论原图保存。当前分析和适配样本为 41.2.0（410201）。
 
 ## 实现方式
 

@@ -13,6 +13,7 @@ object ScopeCatalog {
         "miuihome" to "com.miui.home", "market" to "com.xiaomi.market")
     val settingsApps = setOf(
         "com.xingin.xhs", "com.kiwibrowser.browser", "com.android.chrome", "tv.danmaku.bili",
+        "com.ss.android.ugc.aweme",
         "org.telegram.messenger", "org.telegram.messenger.web", "org.telegram.messenger.beta",
         "org.telegram.plus", "com.exteragram.messenger", "com.radolyn.ayugram",
         "uz.unnarsx.cherrygram", "xyz.nextalone.nagram", "nu.gpu.nagram",

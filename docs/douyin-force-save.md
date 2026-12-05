@@ -1,6 +1,6 @@
 # 抖音长按菜单强制保存
 
-适配分析样本为抖音 41.2.0（410201）。在主进程加载 `DouyinForceSave`，没有额外开关。
+适配分析样本为抖音 41.2.0（410201）。在主进程加载 `DouyinForceSave`，默认启用，可在应用内 [MyInjector 设置](douyin-settings.md) 关闭。
 
 ## 原生禁用逻辑
 
