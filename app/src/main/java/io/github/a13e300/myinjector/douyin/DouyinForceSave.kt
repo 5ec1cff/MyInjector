@@ -11,6 +11,7 @@ import io.github.a13e300.myinjector.arch.findClass
 import io.github.a13e300.myinjector.arch.hook
 import io.github.a13e300.myinjector.arch.hookAfter
 import org.luckypray.dexkit.wrap.DexMethod
+import java.lang.reflect.Modifier
 
 /** 只在长按菜单的保存入口放行下载权限，并标出原本不可保存的项目。 */
 internal object DouyinForceSave {
@@ -25,8 +26,8 @@ internal object DouyinForceSave {
         val resultClass = permission.returnType
         val state = resultClass.declaredFields.single { it.type.isEnum }.apply { isAccessible = true }
         val normal = requireNotNull(state.type.enumConstants).single { (it as Enum<*>).name == "NORMAL" }
-        val resultConstructor = resultClass.declaredConstructors.single {
-            it.parameterCount == 2 && it.parameterTypes[0] == state.type
+        val reason = resultClass.declaredFields.single {
+            !Modifier.isStatic(it.modifiers) && it != state
         }.apply { isAccessible = true }
         val awemeClass = permission.parameterTypes.single()
         val id = awemeClass.getDeclaredField("aid").apply { isAccessible = true }
@@ -73,8 +74,9 @@ internal object DouyinForceSave {
                 val result = param.result ?: return@runCatching
                 if ((state.get(result) as Enum<*>).name == "NORMAL") return@runCatching
                 scope.wasBlocked = true
-                // 创建新的结果，不修改原生可能复用的权限对象或作品数据。
-                param.result = resultConstructor.newInstance(normal, null)
+                // 原生每次检查都创建新结果，41.4 的构造函数已被内联。
+                state.set(result, normal)
+                reason.set(result, null)
             }.onFailure(reportError)
         }
 

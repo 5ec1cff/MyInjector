@@ -112,7 +112,8 @@ internal fun locateDouyinOriginalDownload(bridge: DexKitBridge): Map<String, Obf
             }
     }
     val photos = bridge.findMethod {
-        matcher { usingEqStrings("SerialScheduler_<init>_mHandler") }
+        // 41.4 把调度器构造代码内联到了外部 Runnable，取消任务的方法仍在调度器内。
+        matcher { usingEqStrings("the running multi pic task is canceled, cur duration is ") }
     }.single().declaredClass!!.methods.single {
         it.returnTypeName == "void" && it.paramTypeNames.size == 5 &&
             it.paramTypeNames.take(2) == listOf("android.content.Context", "java.util.List") &&
