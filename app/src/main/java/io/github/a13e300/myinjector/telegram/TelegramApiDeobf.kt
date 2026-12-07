@@ -66,7 +66,9 @@ internal fun telegramApiClass(bridge: DexKitBridge, name: String): String {
                 apiType("Emoji").methods.any { it.returnTypeName == parent }
             } == true && candidate.fields.size == 4
         }
-        "ImageLocation" -> strings("[richmedia] strippedKey=")
+        "ImageLocation" -> bridge.findClass { matcher {
+            usingEqStrings("[richmedia] strippedKey=")
+        } }.single()
         "LocaleController" -> bridge.findClass { matcher {
             usingEqStrings("YesterdayAtFormatted")
         } }.single()
