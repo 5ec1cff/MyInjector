@@ -5,7 +5,8 @@ import org.luckypray.dexkit.DexKitBridge
 internal fun findSystemEmoji(bridge: DexKitBridge): Map<String, String> {
     val emoji = bridge.getClassData(telegramApiClass(bridge, "org.telegram.messenger.Emoji"))!!
     val simple = bridge.getClassData(telegramApiClass(bridge, "org.telegram.messenger.Emoji\$SimpleEmojiDrawable"))!!
-    val info = simple.fields.single { it.typeName !in listOf("boolean", "android.graphics.Rect", "android.graphics.Paint") }
+    val info = simple.fields.singleOrNull { it.name == "info" }
+        ?: simple.fields.single { it.typeName !in listOf("boolean", "android.graphics.Rect", "android.graphics.Paint") }
     val data = telegramApiClass(bridge, "org.telegram.messenger.EmojiData")
     // Emoji builds the page/index table from data, not dataColored.
     val table = emoji.methods.single { it.name == "<clinit>" }.usingFields.map { it.field }.distinctBy { it.descriptor }

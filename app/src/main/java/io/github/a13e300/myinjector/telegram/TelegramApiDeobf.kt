@@ -48,8 +48,14 @@ internal fun telegramApiClass(bridge: DexKitBridge, name: String): String {
         "ChatObject" -> bridge.findClass { matcher {
             usingEqStrings("AttachPhotoRestricted", "AttachVideoRestricted")
         } }.single()
-        "Emoji" -> strings("emojis2")
-        "EmojiData" -> strings("☺", "☕")
+        // EmojiView also reads this preferences key, but extends FrameLayout.
+        "Emoji" -> bridge.findClass { matcher {
+            usingEqStrings("emojis2")
+            superClass("java.lang.Object")
+        } }.single()
+        "EmojiData" -> bridge.findClass { matcher {
+            usingEqStrings("☺", "☕")
+        } }.single()
         "Emoji\$SimpleEmojiDrawable" -> bridge.findClass { matcher {
             addField { type("android.graphics.Rect") }
             addField { type("android.graphics.Paint") }

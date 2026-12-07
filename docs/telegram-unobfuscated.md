@@ -243,3 +243,23 @@ debug、release 构建通过，已执行 `:app:installDebug` 安装到当前设�
 均通过 `DefaultSearchTab` 静态回归，debug、release 构建通过。
 已执行 `:app:installDebug` 安装到当前设备，实际 hashtag 搜索效果待重启宿主验证。
 日志、源码和检查结果保存在 `~/Documents/Codex/scratch/MyInjectorPriv/telegram-13.4.4-hashtag/`。
+
+## Telegram 13.4.4（74071）使用系统 emoji 适配
+
+设备日志显示 `UseSystemEmoji` 在 `findSystemEmoji` 解析 Emoji 类时失败，静态检查复现同一错误。
+新版 Emoji、EmojiData 分别混淆为根包下的 `vq3`、`ps3`，原查询仍要求旧 messenger 包名。
+两处类定位移除包名限制；`emojis2` 同时出现在表情面板 `ux3` 中，额外要求 Emoji 的父类为 Object，
+排除继承 FrameLayout 的面板。该键对应官方
+[Emoji.java 第 951 行](https://github.com/DrKLO/Telegram/blob/7606ec2c479e52973bb7f6bee76ce30dfa925370/TMessagesProj/src/main/java/org/telegram/messenger/Emoji.java#L951)
+及[第 996 行](https://github.com/DrKLO/Telegram/blob/7606ec2c479e52973bb7f6bee76ce30dfa925370/TMessagesProj/src/main/java/org/telegram/messenger/Emoji.java#L996)。
+
+新版 SimpleEmojiDrawable 为 `uq3`，仍包含 info、invert、Paint 和 Rect 四个字段，
+现有绘制方法、字号和 emoji 数据索引查询均能继续使用。
+exteraGram 的该类额外包含 TextPaint，原排除字段类型的规则会误把它作为 info 候选；
+现在优先使用保留的 `info` 字段名，混淆版本沿用原类型查询。
+当前设备 `/system/fonts/NotoColorEmoji.ttf` 存在且可读。
+
+官方 13.4.4、13.3.1、13.2.2、13.1.1（72371）、NaGram 12.10.3（1249）及 exteraGram 13.0.3
+均通过 `UseSystemEmoji` 静态检查，debug、release 构建通过。
+已执行 `:app:installDebug` 安装到当前设备，实际系统 emoji 绘制效果待重启宿主验证。
+源码、日志及检查结果保存在 `~/Documents/Codex/scratch/MyInjectorPriv/telegram-13.4.4-system-emoji/`。
