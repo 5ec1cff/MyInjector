@@ -300,3 +300,9 @@ exteraGram 的该类额外包含 TextPaint，原排除字段类型的规则会�
 ImageLocation 已改为根包下的 `dj5`。保留 `[richmedia] strippedKey=` 字符串锚点，移除旧包名限制。
 头像图片位置、切页、照片 ID 与当前照片匹配的原有逻辑不需要改动，六个 APK 静态回归通过。
 该类也供头像模糊适配使用，其后续独立失败继续单独检查。
+
+### 贴纸加载保护
+
+FileLoadOperation 的 volatile 状态被 R8 压缩为 byte，旧规则只接受 int，导致连同加载操作字段一起定位失败。
+现在两处均接受 int 或 byte，仍要求 volatile；运行时 `Field.getInt` 可读取并拓宽 byte，监视和取消逻辑不变。
+官方六个 APK 静态回归通过，源字段见本次保存的 `FileLoadOperation.java:219`。
