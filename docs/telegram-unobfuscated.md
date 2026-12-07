@@ -162,3 +162,25 @@ dexsql 确认 `%d GB` 同时出现在 `hl.j0(long, boolean, boolean)` 和另一�
 官方 13.4.4、13.3.1、13.2.2、13.1.1（72371）、NaGram 12.10.3（1249）和 exteraGram 13.0.3
 均通过 `--feature ShowMsgId` 检查，debug、release 构建通过。
 已执行 `:app:installDebug`，将 `402-1417910` 安装到当前设备；用户实测显示消息 ID 已恢复。
+
+## Telegram 13.4.4（74071）默认隐藏电话号码适配
+
+沿用上节提取的 APK，静态检查复现 `ProfileActivityListAdapterOnBindViewHolder` 定位失败。
+新版 `bn8.t(c39, int)` 直接读取 `ProfileActivity.U2`（numberRow）和 `H3`（phoneRow），
+原来的合成 getter 已被内联，不能再查找和调用这些方法。
+
+现在沿用现有 DEX 寄存器扫描，通过 `NumberUnknown`、`PhoneMobile` 资源定位所在分支的
+行号比较，缓存比较中读取的字段，运行时直接读字段值。扫描器同时支持旧版合成 getter，
+因此不再保留固定指令窗口的识别方式。两处逻辑对应官方
+[ProfileActivity.java 第 13720 行](https://github.com/DrKLO/Telegram/blob/7606ec2c479e52973bb7f6bee76ce30dfa925370/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java#L13720)
+和[第 13818 行](https://github.com/DrKLO/Telegram/blob/7606ec2c479e52973bb7f6bee76ce30dfa925370/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java#L13818)。
+图标颜色仍通过 `msg_input_gift` 后的 `getThemedColor` 参数定位。
+
+初始化还会解析 `LocaleController.getString`，新版类名为根包下的 `v66`。
+保留 `YesterdayAtFormatted` 字符串锚点，移除该类定位中的旧包名限制。
+静态检查增加此功能运行时解析的 API，包括本地化方法和 `UserConfig.getClientUserId`。
+
+官方 13.4.4、13.3.1、13.2.2、13.1.1（72371）、NaGram 12.10.3（1249）和 exteraGram 13.0.3
+均通过 `HidePhoneNumber` 与 `ShowMsgId` 静态检查，debug、release 构建通过。
+已执行 `:app:installDebug` 安装到当前设备，用户已确认修复有效。
+分析源码与日志保存在 `~/Documents/Codex/scratch/MyInjectorPriv/telegram-13.4.4-hide-phone/`。

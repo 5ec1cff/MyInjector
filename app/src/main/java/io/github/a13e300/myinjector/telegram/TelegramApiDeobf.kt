@@ -59,7 +59,9 @@ internal fun telegramApiClass(bridge: DexKitBridge, name: String): String {
             } == true && candidate.fields.size == 4
         }
         "ImageLocation" -> strings("[richmedia] strippedKey=")
-        "LocaleController" -> strings("YesterdayAtFormatted")
+        "LocaleController" -> bridge.findClass { matcher {
+            usingEqStrings("YesterdayAtFormatted")
+        } }.single()
         "MediaController\$PhotoEntry" -> strings("MotionPhotoXmpParser")
         "MediaController\$MediaEditState" -> apiType("MediaController\$PhotoEntry").superClass!!
         "MessageObject" -> bridge.findMethod { matcher {

@@ -100,6 +100,7 @@ for name, (start, end) in prefixes.items():
 for feature, api_sources in [
     ('HistoricalNews', ['HistoricalNewsOption', 'AnchoredMessageSearch', 'SearchFiltersUi']),
     ('ShowMsgId', ['ShowMsgId']),
+    ('HidePhoneNumber', ['HidePhoneNumber', 'TelegramApi']),
 ]:
     api_calls = set()
     for name in api_sources:
@@ -139,7 +140,7 @@ fun auditAll(bridge: DexKitBridge, features: Set<String> = emptySet()) {
 ''')
 for name in classes:
     validation = '.also { auditTopicSwitching(bridge, it) }' if name == 'ProhibitChannelSwitching' else ''
-    if name == 'ShowMsgId':
+    if name in ['ShowMsgId', 'HidePhoneNumber']:
         validation = f'.also {{ audit{name}Apis(bridge) }}'
     out.append(f'    checkFeature("{name}") {{ Audit{name}.deobf(creator()){validation} }}')
 for name in prefixes:

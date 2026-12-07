@@ -8,21 +8,15 @@ import android.widget.TextView
 import io.github.a13e300.myinjector.Entry
 import io.github.a13e300.myinjector.R
 import io.github.a13e300.myinjector.arch.InstanceOpType
-import io.github.a13e300.myinjector.arch.InvokeType
 import io.github.a13e300.myinjector.arch.ObfsTable
 import io.github.a13e300.myinjector.arch.ObfsTableCreator
-import io.github.a13e300.myinjector.arch.StaticOpType
 import io.github.a13e300.myinjector.arch.addModuleAssets
 import io.github.a13e300.myinjector.arch.call
-import io.github.a13e300.myinjector.arch.callS
 import io.github.a13e300.myinjector.arch.decodeConstHigh16
-import io.github.a13e300.myinjector.arch.decodeConstString
 import io.github.a13e300.myinjector.arch.decodeIInstanceOp
 import io.github.a13e300.myinjector.arch.decodeInvoke
-import io.github.a13e300.myinjector.arch.decodeSInstanceOp
 import io.github.a13e300.myinjector.arch.extraField
 import io.github.a13e300.myinjector.arch.getInsnWide
-import io.github.a13e300.myinjector.arch.getObj
 import io.github.a13e300.myinjector.arch.getObjAs
 import io.github.a13e300.myinjector.arch.getObjS
 import io.github.a13e300.myinjector.arch.hookAfter
@@ -31,7 +25,6 @@ import io.github.a13e300.myinjector.arch.hookAllAfter
 import io.github.a13e300.myinjector.arch.toObfsInfo
 import io.github.a13e300.myinjector.logD
 import org.luckypray.dexkit.result.FieldData
-import org.luckypray.dexkit.result.MethodData
 import kotlin.math.min
 
 class HidePhoneNumber : MyDynHook("hidePhoneNumber") {
@@ -207,235 +200,32 @@ class HidePhoneNumber : MyDynHook("hidePhoneNumber") {
 
     private fun locateProfileActivityOnBindViewHolderAndRowFields(creator: ObfsTableCreator) {
         val bridge = creator.bridge
-        var onBindViewHolder: MethodData? = null
-        var getNumberRowMethod: MethodData? = null
-        var getPhoneRowMethod: MethodData? = null
-        var theme_key_switch2TrackChecked: FieldData? = null
-
-        var located = false
-
-        fun doLocate() {
-            if (located) return
-            located = true
-            // ProfileActivity has some keep fields, so its class name won't be obfuscated
-            // Account service classes can also be obfuscated in newer builds.
-
-
-            // numberRow
-
-            //    0091cc68: 7110 08a4 0800          123c: invoke-static       {v8}, Lorg/telegram/ui/ProfileActivity;->F1(Lorg/telegram/ui/ProfileActivity;)I # method@a408
-            //    0091cc6e: 0a00                    123f: move-result         v0
-            //    0091cc70: 3307 3f00               1240: if-ne               v7, v0, :cond_127f
-            //                             .line 473
-            //    0091cc74: 7110 0da4 0800          1242: invoke-static       {v8}, Lorg/telegram/ui/ProfileActivity;->G1(Lorg/telegram/ui/ProfileActivity;)I # method@a40d
-            //    0091cc7a: 0a00                    1245: move-result         v0
-            //    0091cc7c: 7110 842b 0000          1246: invoke-static       {v0}, Lorg/telegram/messenger/UserConfig;->getInstance(I)Lorg/telegram/messenger/UserConfig; # method@2b84
-            //    0091cc82: 0c00                    1249: move-result-object  v0
-            //    0091cc84: 6e10 822b 0000          124a: invoke-virtual      {v0}, Lorg/telegram/messenger/UserConfig;->getCurrentUser()Lorg/telegram/tgnet/TLRPC$User; # method@2b82
-            //    0091cc8a: 0c00                    124d: move-result-object  v0
-            //    0091cc8c: 3800 1c00               124e: if-eqz              v0, :cond_126a
-            //                             .line 474
-            //    0091cc90: 5403 6d52               1250: iget-object         v3, v0, Lorg/telegram/tgnet/TLRPC$User;->phone:Ljava/lang/String; # field@526d
-
-            // phoneRow
-
-            //    0091c71e: 7110 36a5 0800          0f97: invoke-static       {v8}, Lorg/telegram/ui/ProfileActivity;->y1(Lorg/telegram/ui/ProfileActivity;)I # method@a536 (synthetic method to get phoneRow)
-            //    0091c724: 0a00                    0f9a: move-result         v0
-            //    0091c726: 1a02 2301               0f9b: const-string        v2, "+" # string@0123
-            //    0091c72a: 3307 7a00               0f9d: if-ne               v7, v0, :cond_1017
-            //                             .line 400
-            //    0091c72e: 6e10 215d 0800          0f9f: invoke-virtual      {v8}, Lorg/telegram/ui/ActionBar/r2;->getMessagesController()Lorg/telegram/messenger/MessagesController; # method@5d21
-            //    0091c734: 0c00                    0fa2: move-result-object  v0
-            //    0091c736: 7110 eba4 0800          0fa3: invoke-static       {v8}, Lorg/telegram/ui/ProfileActivity;->o0(Lorg/telegram/ui/ProfileActivity;)J # method@a4eb
-            //    0091c73c: 0b03                    0fa6: move-result-wide    v3
-            //    0091c73e: 7120 1a16 4300          0fa7: invoke-static       {v3, v4}, Ljava/lang/Long;->valueOf(J)Ljava/lang/Long; # method@161a
-            //    0091c744: 0c03                    0faa: move-result-object  v3
-            //    0091c746: 6e20 b628 3000          0fab: invoke-virtual      {v0, v3}, Lorg/telegram/messenger/MessagesController;->getUser(Ljava/lang/Long;)Lorg/telegram/tgnet/TLRPC$User; # method@28b6
-
-            // ProfileActivity.ListAdapter#onBindViewHolder
-            onBindViewHolder = bridge.findMethod {
-                matcher {
-                    usingEqStrings("ProfileBirthdayTodayValueYear")
-                }
-            }.single()
-
-            val insns = onBindViewHolder.insns
-            var pos = 0
-            val poss = mutableListOf<Int>()
-            while (pos < insns.size) {
-                val w = getInsnWide(insns, pos)
-                poss.add(pos)
-                pos += w
-            }
-
-            val searchMax = 13
-
-            for (i in 0 until poss.size - searchMax) {
-                val invoke = decodeInvoke(insns, poss[i]) ?: continue
-                if (invoke.type != InvokeType.Static) continue
-                val fieldAccessMethod =
-                    bridge.getMethodDataByDexAndId(onBindViewHolder.dexId, invoke.ref) ?: continue
-                if (fieldAccessMethod.className != "org.telegram.ui.ProfileActivity" || fieldAccessMethod.returnTypeName != "int") continue
-                if (getNumberRowMethod == null) {
-                    val status_begin = 0
-                    val status_meet_if_ne = 1
-                    val status_meet_invoke_getCurrentUser = 2
-                    val status_meet_iget_phone = 3
-                    var status = status_begin
-                    for (j in i + 1 until i + searchMax) {
-                        when (status) {
-                            status_begin -> {
-                                val op = insns[poss[j]].code.and(0xff)
-                                if (op == 0x33) { // if-ne
-                                    status = status_meet_if_ne
-                                }
-                            }
-
-                            status_meet_if_ne -> {
-                                val invoke2 = decodeInvoke(insns, poss[j]) ?: continue
-                                if (invoke2.type != InvokeType.Virtual) continue
-                                val m = bridge.getMethodDataByDexAndId(
-                                    onBindViewHolder.dexId,
-                                    invoke2.ref
-                                ) ?: continue
-                                if (m.className == telegramApiClass(bridge, "org.telegram.messenger.UserConfig") && m.paramCount == 0 && m.returnTypeName == "org.telegram.tgnet.TLRPC\$User") {
-                                    status = status_meet_invoke_getCurrentUser
-                                }
-                            }
-
-                            status_meet_invoke_getCurrentUser -> {
-                                val iget = decodeIInstanceOp(insns, poss[j]) ?: continue
-                                if (iget.type != InstanceOpType.IGetObject) continue
-                                val f =
-                                    bridge.getFieldDataByDexAndId(onBindViewHolder.dexId, iget.ref)
-                                        ?: continue
-                                if (f.descriptor == "Lorg/telegram/tgnet/TLRPC\$User;->phone:Ljava/lang/String;") {
-                                    status = status_meet_iget_phone
-                                    break
-                                }
-                            }
-                        }
-                    }
-                    if (status == status_meet_iget_phone) {
-                        getNumberRowMethod = fieldAccessMethod
-                    }
-                }
-                if (getPhoneRowMethod == null) {
-                    var hasConstStringPlus = false
-                    var hasInvokeVirtualGetUser = false
-                    var hasIfNe = false
-                    for (j in i + 1 until i + searchMax) {
-                        if (!hasIfNe) {
-                            val op = insns[poss[j]].code.and(0xff)
-                            if (op == 0x33) { // if-ne
-                                hasIfNe = true
-                            }
-                        }
-                        if (!hasConstStringPlus) {
-                            val cs = decodeConstString(insns, poss[j])
-                            if (cs != null) {
-                                val s = bridge.getStringByDexAndId(onBindViewHolder.dexId, cs.ref)
-                                if (s == "+") {
-                                    hasConstStringPlus = true
-                                }
-                            }
-                        }
-                        if (!hasInvokeVirtualGetUser) {
-                            val iv = decodeInvoke(insns, poss[j])
-                            if (iv?.type == InvokeType.Virtual) {
-                                val m =
-                                    bridge.getMethodDataByDexAndId(onBindViewHolder.dexId, iv.ref)
-                                if (m?.className == telegramApiClass(bridge, "org.telegram.messenger.MessagesController") && m.paramTypeNames == listOf("java.lang.Long") && m.returnTypeName == "org.telegram.tgnet.TLRPC\$User") {
-                                    hasInvokeVirtualGetUser = true
-                                }
-                            }
-                        }
-                        if (hasIfNe && hasInvokeVirtualGetUser && hasConstStringPlus) break
-                    }
-                    if (hasIfNe && hasInvokeVirtualGetUser && hasConstStringPlus) {
-                        getPhoneRowMethod = fieldAccessMethod
-                    }
-                }
-                if (getNumberRowMethod != null && getPhoneRowMethod != null) break
-            }
-            if (getNumberRowMethod == null) {
-                // NaGram inserts its phone-privacy check before reading the
-                // number, outside the old instruction window. Anchor the row
-                // comparison to its localized placeholder instead.
-                val code = scanTelegramDex(bridge, onBindViewHolder)
-                val placeholder = code.calls.first { call -> call.args.any { it.isResource("NumberUnknown") } }
-                val numberRow = code.compares.last { cmp ->
-                    cmp.offset < placeholder.offset && cmp.fields.any {
-                        it.className == "org.telegram.ui.ProfileActivity" && it.typeName == "int"
-                    }
-                }.fields.single { it.className == "org.telegram.ui.ProfileActivity" && it.typeName == "int" }
-                getNumberRowMethod = onBindViewHolder.invokes.distinctBy { it.descriptor }.single {
-                    it.className == numberRow.className && it.returnTypeName == "int" &&
-                        it.usingFields.singleOrNull()?.field?.descriptor == numberRow.descriptor
-                }
-            }
-            //    0091ce08: 6002 2919               130c: sget                v2, Lorg/telegram/messenger/R$drawable;->msg_input_gift:I # field@1929
-            //    0091ce0c: 7120 020e 2000          130e: invoke-static       {v0, v2}, Le0/c;->c(Landroid/content/Context;, I)Landroid/graphics/drawable/Drawable; # method@0e02
-            //    0091ce12: 0c00                    1311: move-result-object  v0
-            //                             .line 500
-            //    0091ce14: 2202 ea00               1312: new-instance        v2, Landroid/graphics/PorterDuffColorFilter; # type@00ea
-            //    0091ce18: 6003 5d68               1314: sget                v3, Lorg/telegram/ui/ActionBar/o6;->V6:I # field@685d (Theme.key_switch2TrackChecked)
-
-            val searchThemeKeyMax = 8
-            for (i in 0 until poss.size - searchThemeKeyMax) {
-                val sget1 = decodeSInstanceOp(insns, poss[i]) ?: continue
-                if (sget1.type != StaticOpType.SGet) continue
-                val sget1f =
-                    bridge.getFieldDataByDexAndId(onBindViewHolder.dexId, sget1.ref) ?: continue
-                if (sget1f.descriptor != "Lorg/telegram/messenger/R\$drawable;->msg_input_gift:I") continue
-                for (j in i + 1 until i + searchThemeKeyMax) {
-                    val sget2 = decodeSInstanceOp(insns, poss[j]) ?: continue
-                    if (sget2.type != StaticOpType.SGet) continue
-                    theme_key_switch2TrackChecked =
-                        bridge.getFieldDataByDexAndId(onBindViewHolder.dexId, sget2.ref) ?: continue
-                    break
-                }
-            }
-            if (theme_key_switch2TrackChecked == null) {
-                val code = scanTelegramDex(bridge, onBindViewHolder)
-                val gift = code.calls.first { it.args.any { arg -> arg.isResource("msg_input_gift") } }
-                theme_key_switch2TrackChecked = code.calls.first {
-                    it.offset > gift.offset && it.method.name == "getThemedColor" && it.args.singleOrNull()?.field?.typeName == "int"
-                }.args.single()!!.field
-            }
+        val onBindViewHolder = creator.create("ProfileActivityListAdapterOnBindViewHolder") {
+            bridge.findMethod { matcher {
+                usingEqStrings("ProfileBirthdayTodayValueYear")
+            } }.single().toObfsInfo()
         }
+        val code by lazy { scanTelegramDex(bridge, bridge.getMethodData(onBindViewHolder.descriptor)!!) }
 
-        creator.create("ProfileActivityListAdapterOnBindViewHolder") {
-            if (onBindViewHolder == null) {
-                doLocate()
-            }
-            require(onBindViewHolder != null) { "could not locate onBindViewHolder" }
-            onBindViewHolder.toObfsInfo()
+        fun row(resource: String): FieldData {
+            val label = code.calls.first { call -> call.args.any { it.isResource(resource) } }
+            // R8 may inline synthetic getters. Read the field used in the row
+            // comparison, before the localized label in that branch.
+            return code.compares.last { cmp ->
+                cmp.offset < label.offset && cmp.target > label.offset && cmp.fields.any {
+                    it.className == "org.telegram.ui.ProfileActivity" && it.typeName == "int"
+                }
+            }.fields.single { it.className == "org.telegram.ui.ProfileActivity" && it.typeName == "int" }
         }
-
-        creator.create("ProfileActivityPhoneRowGetter") {
-            if (getPhoneRowMethod == null) {
-                doLocate()
-            }
-            require(getPhoneRowMethod != null) { "could not locate getPhoneRowMethod" }
-            getPhoneRowMethod.toObfsInfo()
-        }
-
-        creator.create("ProfileActivityNumberRowGetter") {
-            if (getNumberRowMethod == null) {
-                doLocate()
-            }
-            require(getNumberRowMethod != null) { "could not locate getNumberRowMethod" }
-            getNumberRowMethod.toObfsInfo()
-        }
-
+        creator.create("ProfileActivityNumberRow") { row("NumberUnknown").toObfsInfo() }
+        creator.create("ProfileActivityPhoneRow") { row("PhoneMobile").toObfsInfo() }
         creator.create("ThemeKeySwitch2TrackChecked") {
-            if (theme_key_switch2TrackChecked == null) {
-                doLocate()
-            }
-            requireNotNull(theme_key_switch2TrackChecked) { "could not locate switch2TrackChecked theme key" }.toObfsInfo()
+            val gift = code.calls.first { it.args.any { arg -> arg.isResource("msg_input_gift") } }
+            code.calls.first {
+                it.offset > gift.offset && it.method.name == "getThemedColor" &&
+                    it.args.singleOrNull()?.field?.typeName == "int"
+            }.args.single()!!.field!!.toObfsInfo()
         }
-
     }
 
     @SuppressLint("DiscouragedApi", "SetTextI18n")
@@ -494,8 +284,8 @@ class HidePhoneNumber : MyDynHook("hidePhoneNumber") {
 
         val ProfileActivityListAdapterOnBindViewHolder =
             table["ProfileActivityListAdapterOnBindViewHolder"]!!
-        val ProfileActivityPhoneRowGetter = table["ProfileActivityPhoneRowGetter"]!!
-        val ProfileActivityNumberRowGetter = table["ProfileActivityNumberRowGetter"]!!
+        val ProfileActivityPhoneRow = table["ProfileActivityPhoneRow"]!!
+        val ProfileActivityNumberRow = table["ProfileActivityNumberRow"]!!
         val TextDetailCell = table["TextDetailCell"]!!
         val ThemeKeySwitch2TrackChecked = table["ThemeKeySwitch2TrackChecked"]!!
         val ProfileActivityUserId = table["ProfileActivityUserId"]!!
@@ -514,16 +304,10 @@ class HidePhoneNumber : MyDynHook("hidePhoneNumber") {
         val listAdapterThis0Field =
             classProfileActivity_ListAdapter.declaredFields.single { it.type == profileActivityClass }
                 .also { it.isAccessible = true }
-        val numberRowGetter = profileActivityClass.getDeclaredMethod(
-            ProfileActivityNumberRowGetter.memberName,
-            profileActivityClass
-        )
-            .also { it.isAccessible = true }
-        val phoneRowGetter = profileActivityClass.getDeclaredMethod(
-            ProfileActivityPhoneRowGetter.memberName,
-            profileActivityClass
-        )
-            .also { it.isAccessible = true }
+        val numberRowField = org.luckypray.dexkit.wrap.DexField(ProfileActivityNumberRow.descriptor)
+            .getFieldInstance(classLoader).also { it.isAccessible = true }
+        val phoneRowField = org.luckypray.dexkit.wrap.DexField(ProfileActivityPhoneRow.descriptor)
+            .getFieldInstance(classLoader).also { it.isAccessible = true }
         val onBindViewHolder =
             classProfileActivity_ListAdapter.declaredMethods.single { it.name == ProfileActivityListAdapterOnBindViewHolder.memberName }
         // onBindViewHolder(RecyclerView.Holder, int)
@@ -546,8 +330,8 @@ class HidePhoneNumber : MyDynHook("hidePhoneNumber") {
             cond = ::isEnabled
         ) { param ->
             val profileActivity = listAdapterThis0Field.get(param.thisObject)!!
-            val phoneRow = phoneRowGetter.invoke(null, profileActivity) as Int
-            val numberRow = numberRowGetter.invoke(null, profileActivity) as Int
+            val phoneRow = phoneRowField.getInt(profileActivity)
+            val numberRow = numberRowField.getInt(profileActivity)
             if (param.args[1] != phoneRow && param.args[1] != numberRow) return@hookAfter
             val cell = holderItemViewField.get(param.args[0]) as View
             val ctx = cell.context
