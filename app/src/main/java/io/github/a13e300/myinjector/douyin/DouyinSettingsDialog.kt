@@ -22,13 +22,14 @@ import io.github.a13e300.myinjector.ui.settings.ToggleSetting
 
 internal class DouyinSettingsDialog(ctx: Context, private val handler: DouyinHandler) : SettingDialog(ctx) {
     override val dialogTitle = "MyInjector 设置"
+    override fun settingError(setting: SettingItem): String? = handler.hookErrors[setting.key]
 
     override fun createSettings(settingGroup: SettingsGroup) {
         settingGroup.action("开关生效方式", "liveHint",
             "默认全部开启；修改后对新页面及后续操作生效，已开始的下载继续完成")
         DouyinFeature.entries.forEach { settingGroup.toggle(it.title, it.key, it.summary) }
         if (handler.hookErrors.containsKey("settings")) {
-            settingGroup.action("设置入口存在问题", "settings", "可通过下方「查看错误」获取详情")
+            settingGroup.action("设置入口存在问题", "settings", "点击查看设置入口的错误详情")
         }
     }
 
@@ -42,7 +43,7 @@ internal class DouyinSettingsDialog(ctx: Context, private val handler: DouyinHan
         if (handler.hookErrors.containsKey(setting.key)) {
             setting.summary = SpannableStringBuilder(setting.summary ?: "")
                 .apply { if (isNotEmpty()) append("\n") }
-                .append("存在问题", ForegroundColorSpan(Color.RED), Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+                .append("存在问题，点击查看详情", ForegroundColorSpan(Color.RED), Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
     }
 

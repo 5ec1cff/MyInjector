@@ -9,6 +9,7 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 import io.github.a13e300.myinjector.ui.settings.*
+import io.github.a13e300.myinjector.showSettingError
 
 /** 普通 Activity + 模块资源 Context，用来回归宿主未使用 AndroidX 的弹窗场景。 */
 class DialogTestActivity : Activity() {
@@ -84,6 +85,33 @@ class DialogTestActivity : Activity() {
                         true
                     }
                 }, { false })
+            }
+        }
+        button("打开错误设置") {
+            val settings = SettingsGroup().apply {
+                toggle("正常功能", "normal")
+                toggle("故障功能", "failed") { error = "OnlyFailedError: 故障功能堆栈" }
+                toggle("禁用故障功能", "disabledError") {
+                    error = "DisabledError: 禁用功能堆栈"
+                    isEnabled = false
+                }
+                toggle("拒绝修改的故障功能", "rejectedError") { error = "RejectedError: 拒绝修改堆栈" }
+                action("其他操作", "action")
+            }
+            val prefs = getSharedPreferences("setting_errors", MODE_PRIVATE)
+            prefs.edit().clear().apply()
+            showInjectorComposeDialog(dialogContext, "功能错误测试", listOf(ModernInjectedDialogAction("返回"))) {
+                InjectedSettingsPanel(settings, { setting, _ ->
+                    prefs.edit().putInt("writes", prefs.getInt("writes", 0) + 1).apply()
+                    setting.key != "rejectedError"
+                }, { setting ->
+                    if (setting.error != null) showSettingError(dialogContext, setting)
+                    else showModernInjectedDialog(
+                        dialogContext, "操作已执行", modernInjectedMessageView(dialogContext, setting.key),
+                        listOf(ModernInjectedDialogAction("关闭")),
+                    )
+                    true
+                })
             }
         }
         button("打开文本输入") {

@@ -40,6 +40,23 @@ python3 scripts/check_settings_ui.py --serial emulator-5554
 
 验证边界：模拟器验证了界面、存储和普通宿主生命周期；未在真实启用 Xposed 的 Telegram、小红书、Chrome 进程内执行 Hook、热更新或重启操作。
 
+## 单项功能错误详情
+
+注入设置中，有错误的功能卡片点击后仅显示该功能的错误详情，右侧开关单独负责启停。
+没有错误的功能仍可点击整行切换。禁用但有错误的设置项也能查看详情，开关继续保持禁用。
+详情支持复制，关闭后保留原设置页的开关和搜索状态，底部原有的汇总错误入口继续保留。
+
+`SettingItem.error` 保存该项错误，`SettingDialog.settingError` 从宿主错误记录中读取，
+打开弹窗和修改设置后更新。Telegram、小红书、抖音按配置键读取，哔哩哔哩仅汇总该功能各阶段的错误。
+`SettingRow` 只在需要查看错误时拆分卡片与开关的点击事件，使用开关独立的无障碍标签。
+
+debug 的“打开错误设置”覆盖普通功能、故障功能、禁用项、拒绝写入和操作项。
+可用 `scripts/check_settings_ui.py --setting-errors-only --serial <模拟器> --out <输出目录>`
+验证单项错误隔离、查看详情不提交开关、开关只提交一次、禁用项、拒绝写入和搜索状态保留。
+Android 15 独立模拟器的明暗主题回归、3 项设置模型单测，以及 debug、release 构建通过。
+原有注入弹窗的联动、拒绝写入、嵌套弹窗、搜索、键盘提交和回调释放检查也通过。
+截图和日志保存在 `~/Documents/Codex/scratch/MyInjectorPriv/settings-feature-errors/`。
+
 ## 注入资源 Context 的兼容性修复
 
 303 版在小红书宿主打开设置时出现 `Context.registerComponentCallbacks` 空指针。对应 release mapping 将混淆堆栈还原为 Compose 的 `ComposeViewContext.startObserving`。注入时加载模块资源的 LoadedApk 未创建 Application，`ContextImpl.getApplicationContext()` 返回 null；普通 Activity 的初版测试没有覆盖这个条件。

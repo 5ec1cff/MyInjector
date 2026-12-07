@@ -13,6 +13,7 @@ parser.add_argument('--serial', required=True)
 parser.add_argument('--out', type=Path, default=Path('app/build/reports/ui-smoke'))
 parser.add_argument('--resource-context-package', help='仅加载此已安装包的资源，复现无 Application 的 Context')
 parser.add_argument('--dialogs-only', action='store_true')
+parser.add_argument('--setting-errors-only', action='store_true', help='验证单项错误详情和独立开关')
 parser.add_argument('--insets-only', action='store_true', help='验证状态栏和键盘开关后的列表边界')
 parser.add_argument('--sticky-search-only', action='store_true', help='验证首页及二级页面搜索栏滚动吸顶')
 parser.add_argument('--launcher-icon-only', action='store_true', help='验证桌面 Activity、可见性开关及框架设置入口')
@@ -68,6 +69,61 @@ def start(activity):
     ) else []
     adb('shell', 'am', 'start', '-W', '-n', package + '/' + activity, *extra)
 
+
+if args.setting_errors_only:
+    start('.ui.DialogTestActivity')
+    tap('打开错误设置')
+    capture('feature-errors')
+    tap('正常功能')
+    assert switch('正常功能')['checked'] == 'true'
+
+    def writes():
+        data = adb('shell', 'run-as', package, 'cat', 'shared_prefs/setting_errors.xml')
+        return int(ET.fromstring(data).find("int[@name='writes']").get('value'))
+
+    def detail(title, trace):
+        before = writes()
+        tap(title)
+        locate(title + ' · 错误详情')
+        texts = [n.get('text', '') for n in tree().iter('node')]
+        report = next(text for text in texts if trace in text)
+        assert 'OnlyFailedError' not in report or trace == 'OnlyFailedError'
+        assert 'DisabledError' not in report or trace == 'DisabledError'
+        assert 'RejectedError' not in report or trace == 'RejectedError'
+        assert writes() == before, '查看错误不能提交开关状态'
+        capture('feature-error-' + trace)
+        tap('关闭')
+
+    detail('故障功能', 'OnlyFailedError')
+    assert switch('故障功能开关')['checked'] == 'false'
+    tap('故障功能开关')
+    assert switch('故障功能开关')['checked'] == 'true'
+    assert writes() == 2, '独立开关应只提交一次'
+    detail('故障功能', 'OnlyFailedError')
+    assert switch('故障功能开关')['checked'] == 'true'
+    detail('禁用故障功能', 'DisabledError')
+    assert switch('禁用故障功能开关')['enabled'] == 'false'
+    assert switch('禁用故障功能开关')['checked'] == 'false'
+    tap('禁用故障功能开关')
+    assert switch('禁用故障功能开关')['checked'] == 'false', '禁用开关不能改变状态或打开详情'
+    tap('拒绝修改的故障功能开关')
+    assert switch('拒绝修改的故障功能开关')['checked'] == 'false'
+    detail('拒绝修改的故障功能', 'RejectedError')
+    tap('其他操作')
+    locate('操作已执行')
+    tap('关闭')
+    tap('搜索设置')
+    adb('shell', 'input', 'text', 'failed')
+    adb('shell', 'input', 'keyevent', '4')
+    detail('故障功能', 'OnlyFailedError')
+    assert switch('故障功能开关')['checked'] == 'true'
+    tap('清除搜索')
+    tap('正常功能')
+    assert switch('正常功能')['checked'] == 'false'
+    tap('返回')
+    locate('配置回调：0')
+    print('PASS: 单项错误隔离、卡片不改开关、独立开关只提交一次、禁用项查看错误、拒绝写入、搜索与普通操作', flush=True)
+    sys.exit(0)
 
 if args.launcher_icon_only:
     entry = package + '/.LauncherActivity'

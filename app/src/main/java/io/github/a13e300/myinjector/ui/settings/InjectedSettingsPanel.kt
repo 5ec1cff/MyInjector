@@ -36,14 +36,24 @@ internal fun InjectedSettingsPanel(
                         color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleSmall,
                     )
                 } else {
+                    val hasError = setting.error != null
+                    val summary = if (hasError && setting.summary?.contains("存在问题") != true) {
+                        listOfNotNull(setting.summary?.takeIf { it.isNotBlank() }, "存在问题，点击查看详情").joinToString("\n")
+                    } else setting.summary
                     SettingRow(
-                        setting.title, setting.summary, (setting as? ToggleSetting)?.isChecked,
+                        setting.title, summary, (setting as? ToggleSetting)?.isChecked,
                         enabled = setting.isEnabled,
                         first = index == 0 || visible[index - 1] is SettingsGroup,
                         last = index == visible.lastIndex || visible[index + 1] is SettingsGroup,
                         query = query.trim(),
+                        onCheckedChange = if (hasError && setting is ToggleSetting) { value ->
+                            setting.requestChange(value) { onChange(setting, it) }
+                        } else null,
+                        clickEnabled = setting.isEnabled || hasError,
+                        onClickLabel = if (hasError) "查看错误详情" else null,
                     ) {
-                        if (setting is ToggleSetting) setting.requestChange(!setting.isChecked) { onChange(setting, it) }
+                        if (hasError) onAction(setting)
+                        else if (setting is ToggleSetting) setting.requestChange(!setting.isChecked) { onChange(setting, it) }
                         else onAction(setting)
                     }
                 }

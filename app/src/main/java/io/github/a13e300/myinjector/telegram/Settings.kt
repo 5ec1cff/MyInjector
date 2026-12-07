@@ -36,6 +36,7 @@ import java.util.WeakHashMap
 
 class TgSettingsDialog(context: Context) : SettingDialog(context) {
     override val dialogTitle = "Telegram 设置"
+    override fun settingError(setting: SettingItem): String? = TelegramHandler.hookErrors[setting.key]
     override fun onSettingChanged(setting: SettingItem, newValue: Any?): Boolean {
         val settings = TelegramHandler.settings.toBuilder()
         val v = newValue as Boolean
@@ -563,7 +564,7 @@ class TgSettingsDialog(context: Context) : SettingDialog(context) {
             val newSummary = SpannableStringBuilder(setting.summary ?: "")
                 .apply { if (isNotEmpty()) append("\n") }
                 .append(
-                    "存在问题",
+                    "存在问题，点击查看详情",
                     ForegroundColorSpan(Color.RED),
                     Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
                 )

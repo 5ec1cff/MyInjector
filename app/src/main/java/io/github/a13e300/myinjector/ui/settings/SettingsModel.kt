@@ -13,6 +13,7 @@ open class SettingItem(
     var title by mutableStateOf(title)
     var summary by mutableStateOf(summary)
     var isEnabled by mutableStateOf(true)
+    var error by mutableStateOf<String?>(null)
 }
 
 class ToggleSetting(key: String, title: CharSequence, summary: CharSequence? = null) :

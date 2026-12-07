@@ -36,6 +36,11 @@ import io.github.a13e300.myinjector.ui.settings.ToggleSetting
 internal class BiliSettingsDialog(ctx: Context, private val handler: BiliHandler) : SettingDialog(ctx) {
     override val dialogTitle = "哔哩哔哩设置"
 
+    override fun settingError(setting: SettingItem): String? {
+        val feature = BiliFeature.entries.singleOrNull { it.key == setting.key } ?: return null
+        return handler.errorReport(feature).takeIf { it.isNotEmpty() }
+    }
+
     override fun createSettings(settingGroup: SettingsGroup) {
         settingGroup.action("开关生效方式", "liveHint", "普通功能对新页面和后续操作生效，无需重启；界面版本修改后需要重启哔哩哔哩")
         BiliFeature.entries.groupBy { it.group }.forEach { (title, features) ->
@@ -68,7 +73,7 @@ internal class BiliSettingsDialog(ctx: Context, private val handler: BiliHandler
         if (handler.hasError(feature)) {
             setting.summary = SpannableStringBuilder(setting.summary ?: "")
                 .append("\n")
-                .append("存在问题", ForegroundColorSpan(Color.RED), Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+                .append("存在问题，点击查看详情", ForegroundColorSpan(Color.RED), Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
     }
 

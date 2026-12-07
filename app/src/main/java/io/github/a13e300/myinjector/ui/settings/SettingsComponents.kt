@@ -12,6 +12,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -45,6 +47,9 @@ internal fun SettingRow(
     first: Boolean = true,
     last: Boolean = true,
     query: String = "",
+    onCheckedChange: ((Boolean) -> Unit)? = null,
+    clickEnabled: Boolean = enabled,
+    onClickLabel: String? = null,
     onClick: () -> Unit,
 ) {
     val shape = RoundedCornerShape(
@@ -54,15 +59,15 @@ internal fun SettingRow(
         bottomEnd = if (last) 24.dp else 4.dp,
     )
     val colors = MaterialTheme.colorScheme
-    val modifier = if (checked != null) {
+    val modifier = if (checked != null && onCheckedChange == null) {
         Modifier.toggleable(checked, enabled = enabled, role = Role.Switch) { onClick() }
-    } else Modifier
+    } else Modifier.clickable(enabled = clickEnabled, onClickLabel = onClickLabel, onClick = onClick)
     Surface(
         shape = shape, color = colors.surfaceContainerLow,
         modifier = Modifier.fillMaxWidth(),
     ) {
         ListItem(
-            modifier = if (checked != null) modifier else Modifier.clickable(enabled = enabled, onClick = onClick),
+            modifier = modifier,
             content = {
                 Text(
                     highlighted(title, query, colors.primary), style = MaterialTheme.typography.titleMedium,
@@ -79,7 +84,12 @@ internal fun SettingRow(
                 }
             },
             trailingContent = {
-                if (checked != null) Switch(checked, onCheckedChange = null, enabled = enabled)
+                if (checked != null) Switch(
+                    checked, onCheckedChange = onCheckedChange, enabled = enabled,
+                    modifier = if (onCheckedChange != null) Modifier.semantics {
+                        contentDescription = "${title}开关"
+                    } else Modifier,
+                )
                 else Icon(MaterialSymbols.RoundedFilled.Chevron_right, null, tint = colors.onSurfaceVariant)
             },
             colors = ListItemDefaults.colors(containerColor = Color.Transparent),

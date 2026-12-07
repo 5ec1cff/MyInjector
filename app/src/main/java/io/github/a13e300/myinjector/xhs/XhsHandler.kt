@@ -149,6 +149,8 @@ class XhsSettingsDialog(ctx: Context) : SettingDialog(ctx) {
         return true
     }
 
+    override fun settingError(setting: SettingItem): String? = XhsHandler.hookErrors[setting.key]
+
     override fun onSettingClicked(setting: SettingItem): Boolean {
         if (setting.key == "checkHotPatch") {
 
@@ -277,7 +279,7 @@ class XhsSettingsDialog(ctx: Context) : SettingDialog(ctx) {
             val newSummary = SpannableStringBuilder(setting.summary ?: "")
                 .apply { if (isNotEmpty()) append("\n") }
                 .append(
-                    "存在问题",
+                    "存在问题，点击查看详情",
                     ForegroundColorSpan(Color.RED),
                     Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
                 )

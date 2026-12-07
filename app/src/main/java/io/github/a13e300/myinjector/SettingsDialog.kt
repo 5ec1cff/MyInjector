@@ -3,6 +3,8 @@ package io.github.a13e300.myinjector
 import android.app.Activity
 import android.app.Instrumentation
 import android.content.Context
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.res.Resources
@@ -12,6 +14,7 @@ import io.github.a13e300.myinjector.bridge.Unhook
 import io.github.a13e300.myinjector.ui.ModernInjectedDialogAction
 import io.github.a13e300.myinjector.ui.InjectedDialogContext
 import io.github.a13e300.myinjector.ui.modernInjectedMessageView
+import io.github.a13e300.myinjector.ui.modernInjectedScrollContent
 import io.github.a13e300.myinjector.ui.showModernInjectedDialog
 import io.github.a13e300.myinjector.ui.showInjectorComposeDialog
 import io.github.a13e300.myinjector.ui.settings.*
@@ -37,20 +40,35 @@ abstract class SettingDialog(val activityCtx: Context) {
     abstract fun loadSetting(setting: SettingItem)
     abstract fun createSettings(settingGroup: SettingsGroup)
     protected open fun onConfigureActions(actions: MutableList<ModernInjectedDialogAction>) {}
+    protected open fun settingError(setting: SettingItem): String? = null
 
     fun show() {
         try {
             val activity = activityCtx.findBaseActivity()
             settingGroup = SettingsGroup()
             createSettings(settingGroup)
-            settingGroup.flattened().filterNot { it is SettingsGroup }.forEach(::loadSetting)
+            settingGroup.flattened().filterNot { it is SettingsGroup }.forEach {
+                loadSetting(it)
+                it.error = settingError(it)
+            }
             val actions = mutableListOf(
                 ModernInjectedDialogAction("返回"),
                 ModernInjectedDialogAction("重启") { restartApplication(activity) },
             )
             onConfigureActions(actions)
             showInjectorComposeDialog(context, dialogTitle, actions) {
-                InjectedSettingsPanel(settingGroup, ::onSettingChanged, ::onSettingClicked)
+                InjectedSettingsPanel(settingGroup, { setting, value ->
+                    val accepted = onSettingChanged(setting, value)
+                    settingGroup.flattened().filterNot { it is SettingsGroup }.forEach {
+                        it.error = settingError(it)
+                    }
+                    accepted
+                }, { setting ->
+                    if (setting.error != null) {
+                        showSettingError(context, setting)
+                        true
+                    } else onSettingClicked(setting)
+                })
             }
         } catch (e: Resources.NotFoundException) {
             logE("res:", e)
@@ -61,6 +79,22 @@ abstract class SettingDialog(val activityCtx: Context) {
             )
         }
     }
+}
+
+internal fun showSettingError(context: Context, setting: SettingItem) {
+    val error = setting.error ?: return
+    val report = "${setting.title} (${setting.key}):\n$error"
+    showModernInjectedDialog(
+        context, "${setting.title} · 错误详情",
+        modernInjectedScrollContent(context, modernInjectedMessageView(context, report), 0.45f),
+        listOf(
+            ModernInjectedDialogAction("复制") {
+                context.getSystemService(ClipboardManager::class.java)
+                    .setPrimaryClip(ClipData.newPlainText("${setting.title}错误", report))
+            },
+            ModernInjectedDialogAction("关闭"),
+        ),
+    )
 }
 
 fun IHook.addSettingsIntentInterceptor(

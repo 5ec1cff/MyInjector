@@ -104,7 +104,8 @@ class BiliHandler : IHook() {
 
     internal fun hasError(feature: BiliFeature): Boolean = hookErrors.keys.any { it.first == feature }
 
-    internal fun errorReport(): String = hookErrors.entries
+    internal fun errorReport(feature: BiliFeature? = null): String = hookErrors.entries
+        .filter { feature == null || it.key.first == feature }
         .sortedWith(compareBy({ it.key.first?.ordinal ?: -1 }, { it.key.second }))
         .joinToString("\n\n") { (key, trace) -> "${key.first?.title ?: "设置与初始化"} [${key.second}]\n$trace" }
 
