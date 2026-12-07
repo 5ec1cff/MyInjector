@@ -44,6 +44,7 @@ object TelegramHandler : DynHookManager<TelegramSettings>() {
         }
 
         subHook(Settings())
+        subHook(RestoreOldBottomBar())
         subHook(ContactPermission())
         subHook(AutoCheckDeleteMessageOption())
         subHook(CustomEmojiMapping)

@@ -335,3 +335,33 @@ AlertDialog 中性按钮文字字段被 R8 从 CharSequence 收窄为 String，�
 debug、release 构建通过。本轮七项失败功能均已逐项修复，具体交互效果统一在设备验收。
 已安装整合 debug 版并冷启动 Telegram，设备日志确认完成反混淆缓存写入，当前启用功能无 Hook 初始化失败。
 默认发送高清图像在设备上未开启，其适配已通过静态检查。
+
+## 恢复旧版底栏布局
+
+新增独立开关 `restoreOldBottomBar`，默认关闭，重启 Telegram 生效。
+启用后底栏固定为聊天、联系人、设置、个人资料；当当前账号原本可用新闻时，
+将聊天列表三点菜单中原有联系人条目替换为新闻，使用频道图标并打开同账号的原生 NewsActivity。
+新闻不可用时保留该菜单的联系人条目。
+
+仅在 MainTabsActivity 构造与 `checkOptionalTabs` 更新期间，让 `newsFeedAllowed` 返回 false，
+避免影响新闻页面和频道中的新闻操作。`callsTabShown` 返回 false，确保第三项始终为设置，
+并避免菜单再添加重复的设置入口。通过本地化资源定位菜单条目，只替换原条目的图标、文字和点击回调，
+位置及其他菜单项沿用 Telegram 原生逻辑。
+源码依据为官方 [MainTabsActivity.java:170](https://github.com/DrKLO/Telegram/blob/7606ec2c479e52973bb7f6bee76ce30dfa925370/TMessagesProj/src/main/java/org/telegram/ui/MainTabsActivity.java#L170)、
+[MainTabsActivity.java:1083](https://github.com/DrKLO/Telegram/blob/7606ec2c479e52973bb7f6bee76ce30dfa925370/TMessagesProj/src/main/java/org/telegram/ui/MainTabsActivity.java#L1083)
+和 [DialogsActivity.java:13662](https://github.com/DrKLO/Telegram/blob/7606ec2c479e52973bb7f6bee76ce30dfa925370/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java#L13662)。
+
+13.4.4 的 MainTabsActivity、NewsActivity 分别定位为 `he6`、`ph7`，
+新闻与通话判断为 `e87.E3()`、`e87.w()`，菜单条目方法为 `wp5.b(int, CharSequence, Runnable, boolean)`。
+设置字段使用 protobuf 编号 45，保留已回退功能 galleryGetContent 的编号 44，避免误读旧配置。
+
+官方 13.4.4 全量静态检查 45 项通过，debug、release 构建通过。
+已安装 debug 并开启本功能，其他设置保持原值。分析和检查文件位于
+`~/Documents/Codex/scratch/MyInjectorPriv/telegram-13.4.4-old-bottom-bar/`。
+开启后冷启动，设备日志确认本功能初始化成功，无 Hook 错误。
+用户已在设备上验收，确认功能可用。
+
+通过 APK 中 NewsTitle 和主底栏资源判断该功能是否适用，不依赖账号当前能否使用新闻。
+缺少这些资源的旧版显示“当前版本无需该功能”，开关置灰并显示为关闭，实际不安装 Hook。
+即使设置文件中保留开启状态也不会生效；保留配置以便以后升级后使用。
+13.3.1、13.2.2、13.1.1、NaGram 12.10.3、exteraGram 13.0.3 均跳过定位且不报错，13.4.4 仍正常定位。

@@ -45,6 +45,9 @@ internal class TelegramResourceTable(paths: List<String>) {
         ?: (if (type == "string") stringIds[name.hashCode()] else null)
         ?: error("Telegram resource not found: $type/$name")
 
+    fun contains(type: String, name: String): Boolean = "$type/$name" in ids ||
+        type == "string" && name.hashCode() in stringIds
+
     fun name(id: Int): String? = names[id]
     fun contains(id: Int): Boolean = id in names || id in stringHashes
     fun matches(id: Int, name: String): Boolean = names[id] == name || stringHashes[id] == name.hashCode()
