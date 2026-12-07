@@ -50,7 +50,14 @@ internal fun findAnchoredSearch(bridge: DexKitBridge, chat: String): Map<String,
     }
     val position = layout.methods.single { it.paramTypeNames == listOf("int", "int") && it.returnTypeName == "void" &&
         it.invokes.any { m -> m.paramTypeNames == listOf("int", "int", "boolean") && m.returnTypeName == "void" } }
-    val view = layout.methods.single { it.paramTypeNames == listOf("int") && it.returnTypeName == "android.view.View" }
+    // R8 can merge LinearLayoutManager.findViewByPosition into LayoutManager.
+    // getChildAt has the same signature, but does not inspect a view's position.
+    val view = layout.methods.singleOrNull {
+        it.paramTypeNames == listOf("int") && it.returnTypeName == "android.view.View"
+    } ?: layout.superClass!!.methods.single {
+        it.paramTypeNames == listOf("int") && it.returnTypeName == "android.view.View" &&
+            it.invokes.any { call -> call.paramTypeNames == listOf("android.view.View") && call.returnTypeName == "int" }
+    }
     val getLayout = bridge.getClassData("androidx.recyclerview.widget.RecyclerView")!!.methods.single {
         it.paramCount == 0 && it.returnTypeName == layout.superClass!!.name
     }

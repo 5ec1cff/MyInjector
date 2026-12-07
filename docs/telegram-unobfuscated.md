@@ -184,3 +184,16 @@ dexsql 确认 `%d GB` 同时出现在 `hl.j0(long, boolean, boolean)` 和另一�
 均通过 `HidePhoneNumber` 与 `ShowMsgId` 静态检查，debug、release 构建通过。
 已执行 `:app:installDebug` 安装到当前设备，用户已确认修复有效。
 分析源码与日志保存在 `~/Documents/Codex/scratch/MyInjectorPriv/telegram-13.4.4-hide-phone/`。
+
+## Telegram 13.4.4（74071）发送者历史消息适配
+
+从当前设备提取日志，静态检查复现初始化失败。
+`AnchoredSearchDeobf.kt:53` 找不到搜索列表的 `findViewByPosition(int)`。
+新版将 LinearLayoutManager 的实现合并进父类 LayoutManager，分别混淆为 `g06` 和 `n29`。
+现在先查原声明类，缺失时查父类，并要求方法读取 View 的位置，排除同签名的 `getChildAt`。
+对应官方 [LinearLayoutManager.java 第 407 行](https://github.com/DrKLO/Telegram/blob/7606ec2c479e52973bb7f6bee76ce30dfa925370/TMessagesProj/src/main/java/androidx/recyclerview/widget/LinearLayoutManager.java#L407)。
+
+官方 13.4.4、13.3.1、13.2.2、13.1.1（72371）及 NaGram 12.10.3（1249）的历史消息、
+搜索列表/状态/控件和共用消息菜单检查通过，debug、release 构建通过。
+exteraGram 13.0.3 的两处搜索列表/状态失败在修改前也可复现，单独保留基线日志。
+设备日志、源码和检查结果保存在 `~/Documents/Codex/scratch/MyInjectorPriv/telegram-13.4.4-message-menu/`。
