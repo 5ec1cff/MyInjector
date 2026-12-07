@@ -103,6 +103,7 @@ for feature, api_sources in [
     ('HistoricalNews', ['HistoricalNewsOption', 'AnchoredMessageSearch', 'SearchFiltersUi']),
     ('ShowMsgId', ['ShowMsgId']),
     ('HidePhoneNumber', ['HidePhoneNumber', 'TelegramApi']),
+    ('AddInfoContainer', ['AddInfoContainer', 'TelegramApi']),
 ]:
     api_calls = set()
     for name in api_sources:
@@ -160,7 +161,7 @@ for name, call in [
     ('CopyPrivateChatLink', 'findCopyPrivateChatLink(bridge)'),
     ('SaveSecretImage', 'findSaveSecretImage(bridge, base.className)'),
     ('AddSubItemChannel', 'findProfileMenu(bridge)'),
-    ('AddInfoContainer', 'findInfoContainer(bridge, findProfileMenu(bridge).getValue("menu"))'),
+    ('AddInfoContainer', 'findInfoContainer(bridge, findProfileMenu(bridge).getValue("menu")).also { auditAddInfoContainerApis(bridge) }'),
     ('Anchored search state', 'findSearchState(bridge, bridge.getMethodData(findCopyPrivateChatLink(bridge).getValue("createMenu"))!!.className)'),
     ('HistoricalNewsOption', 'findHistoricalNews(bridge, bridge.getMethodData(findCopyPrivateChatLink(bridge).getValue("createMenu"))!!.className).also { auditHistoricalNewsApis(bridge) }'),
     ('Anchored search list', 'findAnchoredSearch(bridge, bridge.getMethodData(findCopyPrivateChatLink(bridge).getValue("createMenu"))!!.className)'),

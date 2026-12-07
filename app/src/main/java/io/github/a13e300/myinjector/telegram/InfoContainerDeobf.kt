@@ -106,9 +106,10 @@ internal fun findInfoContainer(bridge: DexKitBridge, profileMenu: String): Map<S
         if (own != null) found[key] = own.descriptor
         else {
             check(key == "doneItem")
-            // SimpleActionBar now owns the text Done button itself.
+            // SimpleActionBar owns the text Done button. R8 may keep the item
+            // ID, style and shape in the full createDoneButton overload.
             val call = usersCreateCode.calls.distinctBy { it.method.descriptor }.single {
-                it.receiver?.field?.name == "simpleActionBar" && it.method.paramTypeNames == listOf("java.lang.String") &&
+                it.receiver?.field?.name == "simpleActionBar" && it.args.any { arg -> arg.isResource("Save") } &&
                     it.method.returnType?.superClass?.name in listOf("android.widget.FrameLayout", "android.view.View")
             }
             found["doneOwner"] = call.receiver!!.field!!.descriptor

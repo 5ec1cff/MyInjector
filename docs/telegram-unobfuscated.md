@@ -263,3 +263,23 @@ exteraGram 的该类额外包含 TextPaint，原排除字段类型的规则会�
 均通过 `UseSystemEmoji` 静态检查，debug、release 构建通过。
 已执行 `:app:installDebug` 安装到当前设备，实际系统 emoji 绘制效果待重启宿主验证。
 源码、日志及检查结果保存在 `~/Documents/Codex/scratch/MyInjectorPriv/telegram-13.4.4-system-emoji/`。
+
+## Telegram 13.4.4（74071）群信息查询适配
+
+在当前 APK 上复现 `findInfoContainer` 的 `NoSuchElementException`，与错误栈一致。
+失败位置是成员列表“完成”按钮的定位：旧规则只接受 `createDoneButton(String)`，
+新版 R8 内联简化重载后，实际调用 `pea.C(int, String, rea, qea)`，
+其中额外参数为按钮 ID、样式和形状。对应官方
+[SimpleActionBar.java 第 1243 行](https://github.com/DrKLO/Telegram/blob/7606ec2c479e52973bb7f6bee76ce30dfa925370/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/SimpleActionBar.java#L1243)
+及[第 1248 行](https://github.com/DrKLO/Telegram/blob/7606ec2c479e52973bb7f6bee76ce30dfa925370/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/SimpleActionBar.java#L1248)。
+
+现在通过 SimpleActionBar 接收者、“保存”本地化资源和 View 按钮返回类型识别调用，
+不再限制参数列表；再从该方法中读取的唯一同类型字段定位按钮。
+新版结果为 `pea.n:sea`，所属对象仍由 BaseFragment 的 `simpleActionBar` 字段取得。
+调用位置见官方 [ChatUsersActivity.java 第 735 行](https://github.com/DrKLO/Telegram/blob/7606ec2c479e52973bb7f6bee76ce30dfa925370/TMessagesProj/src/main/java/org/telegram/ui/ChatUsersActivity.java#L735)。
+
+静态检查补齐初始化时单独解析的 `ChatObject.isChannel` 和本地化 API。
+官方 13.4.4、13.3.1、13.2.2、13.1.1（72371）、NaGram 12.10.3（1249）及 exteraGram 13.0.3
+均通过 `AddInfoContainer` 和 `AddSubItemChannel` 检查，debug、release 构建通过。
+已执行 `:app:installDebug` 安装到当前设备，实际群信息入口及成员列表效果待重启宿主验证。
+错误栈、源码和检查结果保存在 `~/Documents/Codex/scratch/MyInjectorPriv/telegram-13.4.4-group-info/`。
