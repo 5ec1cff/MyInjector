@@ -306,3 +306,9 @@ ImageLocation 已改为根包下的 `dj5`。保留 `[richmedia] strippedKey=` �
 FileLoadOperation 的 volatile 状态被 R8 压缩为 byte，旧规则只接受 int，导致连同加载操作字段一起定位失败。
 现在两处均接受 int 或 byte，仍要求 volatile；运行时 `Field.getInt` 可读取并拓宽 byte，监视和取消逻辑不变。
 官方六个 APK 静态回归通过，源字段见本次保存的 `FileLoadOperation.java:219`。
+
+### 默认发送高清图像
+
+PhotoEntry 已混淆为 `oj6`，原包名限制失效。字符串 `MotionPhotoXmpParser` 也被两个媒体解析器使用，
+现在再要求父类包含 Boolean 编辑状态字段以定位图片条目，保留既有高清设置和隐藏角标逻辑。
+静态检查补充构造/重置及视频判断所需的运行时 API，六个 APK 均通过。

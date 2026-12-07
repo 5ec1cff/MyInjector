@@ -104,6 +104,7 @@ for feature, api_sources in [
     ('ShowMsgId', ['ShowMsgId']),
     ('HidePhoneNumber', ['HidePhoneNumber', 'TelegramApi']),
     ('AddInfoContainer', ['AddInfoContainer', 'TelegramApi']),
+    ('SendImageWithHighQualityByDefault', ['SendImageWithHighQualityByDefault']),
 ]:
     api_calls = set()
     for name in api_sources:
@@ -149,7 +150,8 @@ for name in classes:
         validation = '.also { auditDefaultSearchTab(bridge, it) }'
     out.append(f'    checkFeature("{name}") {{ Audit{name}.deobf(creator()){validation} }}')
 for name in prefixes:
-    out.append(f'    checkFeature("{name}") {{ audit{name}(creator()) }}')
+    validation = f'; audit{name}Apis(bridge)' if name == 'SendImageWithHighQualityByDefault' else ''
+    out.append(f'    checkFeature("{name}") {{ audit{name}(creator()){validation} }}')
 for name, call in [
     ('DisableProfileAvatarBlur', 'findProfileAvatarBlur(bridge, base.className).also { auditProfileBlurMembers(bridge, it) }'),
     ('ShowIdInProfile', 'findProfileActivityRows(bridge, base.className)'),

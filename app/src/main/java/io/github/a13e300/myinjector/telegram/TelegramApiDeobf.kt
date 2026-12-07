@@ -72,7 +72,9 @@ internal fun telegramApiClass(bridge: DexKitBridge, name: String): String {
         "LocaleController" -> bridge.findClass { matcher {
             usingEqStrings("YesterdayAtFormatted")
         } }.single()
-        "MediaController\$PhotoEntry" -> strings("MotionPhotoXmpParser")
+        "MediaController\$PhotoEntry" -> bridge.findClass { matcher {
+            usingEqStrings("MotionPhotoXmpParser")
+        } }.single { it.superClass?.fields?.any { field -> field.typeName == "java.lang.Boolean" } == true }
         "MediaController\$MediaEditState" -> apiType("MediaController\$PhotoEntry").superClass!!
         "MessageObject" -> bridge.findMethod { matcher {
             name("<init>")
