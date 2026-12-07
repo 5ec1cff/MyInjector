@@ -29,6 +29,8 @@ internal fun fillAccessibilityNodeClassName(node: AccessibilityNodeInfo) {
 }
 
 internal fun findAccessibilityNodeProviders(bridge: DexKitBridge): Map<String, String> {
+    // Telegram providers keep their owning View. AndroidX's generic wrapper
+    // keeps an Object instead, so package names are not needed here.
     return bridge.findMethod {
         matcher {
             name("createAccessibilityNodeInfo")
@@ -36,7 +38,11 @@ internal fun findAccessibilityNodeProviders(bridge: DexKitBridge): Map<String, S
             returnType("android.view.accessibility.AccessibilityNodeInfo")
             declaredClass { superClass("android.view.accessibility.AccessibilityNodeProvider") }
         }
-    }.filter { it.className.startsWith("org.telegram.") }
+    }.filter { method -> method.declaredClass!!.fields.any { field ->
+        generateSequence(field.type) { it.superClass }.any {
+            it.name in listOf("android.view.View", "android.view.ViewGroup", "android.widget.FrameLayout", "android.widget.LinearLayout")
+        }
+    } }
         .associate { it.className to it.descriptor }
         .also { check(it.isNotEmpty()) { "Telegram accessibility node providers not found" } }
 }

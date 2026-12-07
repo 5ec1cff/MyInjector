@@ -283,3 +283,14 @@ exteraGram 的该类额外包含 TextPaint，原排除字段类型的规则会�
 均通过 `AddInfoContainer` 和 `AddSubItemChannel` 检查，debug、release 构建通过。
 已执行 `:app:installDebug` 安装到当前设备，实际群信息入口及成员列表效果待重启宿主验证。
 错误栈、源码和检查结果保存在 `~/Documents/Codex/scratch/MyInjectorPriv/telegram-13.4.4-group-info/`。
+
+## Telegram 13.4.4（74071）剩余功能适配
+
+设备日志剩余 6 项初始化失败，全量静态检查另发现默认发送高清图像失败。
+日志和检查结果统一保存在 `~/Documents/Codex/scratch/MyInjectorPriv/telegram-13.4.4-remaining/`。
+
+### 修复无障碍节点类名
+
+移除提供器类名必须位于 `org.telegram` 的条件，改为要求其持有所属 View。
+新版选中聊天消息和通话按钮的提供器 `i82`、`j4`，排除只保存 Object 的 AndroidX 通用包装器。
+官方 13.4.4、13.3.1、13.2.2、13.1.1、NaGram 12.10.3 和 exteraGram 13.0.3 静态检查通过。
