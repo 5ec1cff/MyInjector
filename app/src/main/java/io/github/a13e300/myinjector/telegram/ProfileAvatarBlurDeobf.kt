@@ -257,7 +257,9 @@ private fun findProfileAvatarBlur(bridge: DexKitBridge, baseFragment: String): M
     // TopView.onDraw reads searchTransitionOffset too. Intersect with the animation
     // that writes currentExpandAnimatorValue to isolate playProfileAnimation.
     val topDraw = top.methods.single { it.name == "onDraw" }
-    val playCandidates = topDraw.usingFields.map { it.field }.distinctBy { it.descriptor }.filter { it.className == pa.name && it.typeName == "int" }
+    val playCandidates = topDraw.usingFields.map { it.field }.distinctBy { it.descriptor }.filter {
+        it.className == pa.name && it.typeName in listOf("int", "byte")
+    }
     val animation = pa.findMethod {
         matcher {
             paramTypes("float")

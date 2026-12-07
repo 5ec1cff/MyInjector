@@ -427,7 +427,7 @@ class DisableProfileAvatarBlur : MyDynHook("disableProfileAvatarBlur") {
             val pa = param.thisObject
             val openAnimationInProgress =
                 readAs<Boolean>(pa, "openAnimationInProgress")
-            val playProfileAnimation = readAs<Int>(pa, "playProfileAnimation")
+            val playProfileAnimation = readAs<Number>(pa, "playProfileAnimation").toInt()
 
             val actionsView = if (isExteragram) {
                 runCatching {

@@ -324,3 +324,14 @@ AlertDialog 中性按钮文字字段被 R8 从 CharSequence 收窄为 String，�
 新版 PhotoViewer 的图片切换方法从 `(int, boolean, boolean, boolean)` 调换为 `(boolean, boolean, boolean, int)`。
 保留 noforwards 字段及 AttachDocument 资源锚点，改为核对参数类型集合；拦截回调不读取参数，无需修改保存逻辑。
 六个 APK 的成员定位及模糊预览、文件路径运行时 API 检查通过。
+
+### 关闭资料页头像模糊
+
+共用 ImageLocation 查询修复后，继续定位出 `playProfileAnimation` 被 R8 压缩为 byte（`ProfileActivity.J1:B`）。
+候选状态字段改为接受 int 或 byte，运行时通过 Number 转为 Int，避免把 Byte 强转 Int 导致绘制回调失败。
+六个 APK 的模糊相关成员、按钮和音乐背景画笔检查通过。
+
+本轮最终对官方 13.4.4 执行全量静态检查：44 项通过、0 项失败，包含之前修复的功能和运行时 API 检查。
+debug、release 构建通过。本轮七项失败功能均已逐项修复，具体交互效果统一在设备验收。
+已安装整合 debug 版并冷启动 Telegram，设备日志确认完成反混淆缓存写入，当前启用功能无 Hook 初始化失败。
+默认发送高清图像在设备上未开启，其适配已通过静态检查。
