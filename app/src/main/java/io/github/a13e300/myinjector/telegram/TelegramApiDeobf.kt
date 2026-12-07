@@ -45,7 +45,9 @@ internal fun telegramApiClass(bridge: DexKitBridge, name: String): String {
             paramTypes("long", "boolean", "boolean")
             returnType("java.lang.String")
         } }.single { Modifier.isStatic(it.modifiers) }.declaredClass!!
-        "ChatObject" -> strings("AttachPhotoRestricted", "AttachVideoRestricted")
+        "ChatObject" -> bridge.findClass { matcher {
+            usingEqStrings("AttachPhotoRestricted", "AttachVideoRestricted")
+        } }.single()
         "Emoji" -> strings("emojis2")
         "EmojiData" -> strings("☺", "☕")
         "Emoji\$SimpleEmojiDrawable" -> bridge.findClass { matcher {
@@ -77,13 +79,14 @@ internal fun telegramApiClass(bridge: DexKitBridge, name: String): String {
             addField { type("long") }
         } }.single { candidate ->
             val fields = candidate.fields.filter { !Modifier.isStatic(it.modifiers) }
-            candidate.name.startsWith("org.telegram.messenger.") &&
-                fields.map { it.typeName }.sorted() == listOf("int", "java.lang.String", "long") &&
-                candidate.fields.any { Modifier.isStatic(it.modifiers) && it.typeName == candidate.name }
+            fields.map { it.typeName }.sorted() == listOf("int", "java.lang.String", "long") &&
+                candidate.fields.any { Modifier.isStatic(it.modifiers) && it.typeName == candidate.name } &&
+                apiType("SendMessagesHelper").methods.any { candidate.name in it.paramTypeNames }
         }
-        "UserObject" -> strings("agent").also { candidate ->
-            check(candidate.methods.any { it.paramTypeNames == listOf("org.telegram.tgnet.TLRPC\$User") })
-        }
+        "UserObject" -> bridge.findClass { matcher {
+            usingEqStrings("agent")
+            addMethod { paramTypes("org.telegram.tgnet.TLRPC\$User") }
+        } }.single()
         "SendMessagesHelper\$SendMessageParams" -> bridge.findMethod { matcher {
             paramCount(2)
         } }.single { it.paramTypeNames.sorted() == listOf("java.lang.String", "long") && it.returnTypeName == it.className && it.declaredClass!!.fields.size > 30 &&
@@ -193,6 +196,18 @@ internal fun telegramApiMethod(bridge: DexKitBridge, owner: String, name: String
             it.returnTypeName == "int" && it.usingFields.any { field -> field.field.descriptor == "Lorg/telegram/tgnet/TLRPC\$Message;->ephemeralAnchorMsgId:I" }
         }
         "MessageObject.getPeerId" -> candidates.single { it.returnTypeName == "long" }
+        "MessageObject.isAnyKindOfSticker" -> bridge.findMethod { matcher {
+            declaredClass(cls.name); paramTypes(); returnType("boolean"); usingNumbers(13, 15, 19)
+        } }.single { it.invokes.isEmpty() && it.usingFields.size == 1 }
+        "MessageObject.isAnimatedEmoji" -> candidates.single {
+            it.returnTypeName == "boolean" && it.invokes.isEmpty() &&
+                it.usingFields.map { field -> field.field.typeName }.sorted() == listOf("java.lang.Long", "org.telegram.tgnet.TLRPC\$Document")
+        }
+        "MessageObject.getDocument" -> candidates.single {
+            it.returnTypeName == "org.telegram.tgnet.TLRPC\$Document" &&
+                it.invokes.any { call -> call.className == cls.name && call.returnTypeName == "boolean" }
+        }
+        "MessageObject.getMedia" -> candidates.single { it.returnTypeName == "org.telegram.tgnet.TLRPC\$MessageMedia" }
         "MessageObject.getFromChatId" -> candidates.single {
             it.returnTypeName == "long" && it.usingFields.size == 1 &&
                 it.usingFields.single().field.descriptor == "Lorg/telegram/tgnet/TLRPC\$Message;->from_id:Lorg/telegram/tgnet/TLRPC\$Peer;"

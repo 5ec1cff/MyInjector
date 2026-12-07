@@ -41,13 +41,19 @@ private object RepeatPermissionTest {
     }
     object ChatApi {
         @JvmStatic fun canSendMessages(peer: Peer) = peer.messages
-        @JvmStatic fun canSendAnyMedia(peer: Peer) = peer.media
+        @JvmStatic fun canSendPhoto(peer: Peer) = peer.media
+        @JvmStatic fun canSendVideo(peer: Peer) = peer.media
+        @JvmStatic fun canSendRoundVideo(peer: Peer) = peer.media
+        @JvmStatic fun canSendVoice(peer: Peer) = peer.media
+        @JvmStatic fun canSendDocument(peer: Peer) = peer.media
+        @JvmStatic fun canSendMusic(peer: Peer) = peer.media
+        @JvmStatic fun canSendStickers(peer: Peer) = peer.media
         @JvmStatic fun isMonoForum(peer: Peer) = peer.mono
-        @JvmStatic fun canManageMonoForum(account: Int, peer: Peer) = peer.manageMono
+        @JvmStatic fun canManageMonoForum(peer: Peer, account: Int) = peer.manageMono
         @JvmStatic fun isNotInChat(peer: Peer) = !peer.joined
         @JvmStatic fun canWriteToChat(peer: Peer) = peer.writable
         @JvmStatic fun isForum(peer: Peer) = peer.forum
-        @JvmStatic fun canManageTopic(account: Int, peer: Peer, topic: Topic) = peer.manageTopic
+        @JvmStatic fun canManageTopic(topic: Topic, peer: Peer, account: Int) = peer.manageTopic
     }
     object UserApi {
         @JvmStatic fun isDeleted(user: User) = user.deleted
@@ -57,15 +63,13 @@ private object RepeatPermissionTest {
     private fun Any?.getObj(name: String): Any? = this!!.javaClass.getField(name).get(this)
     private fun Any?.call(name: String, vararg args: Any?): Any? = this!!.javaClass.methods
         .single { it.name == name && it.parameterCount == args.size }.invoke(this, *args)
-    private fun Class<*>.callS(name: String, vararg args: Any?): Any? = methods
-        .single { it.name == name && it.parameterCount == args.size }.invoke(null, *args)
     class Gate {
         private class BlockedPeers { fun get(owner: Any): Any? = (owner as? Controller)?.blockePeers }
         private val blockedPeers = BlockedPeers()
         private val fields = Conversation::class.java.fields.associateBy { it.name }
         private val methods = mapOf("forumReplyRequired" to Conversation::class.java.getMethod("forumReplyRequired"))
-        private val chatObject = ChatApi::class.java
-        private val userObject = UserApi::class.java
+        private val chatMethods = ChatApi::class.java.methods.associateBy { it.name }
+        private val userMethods = UserApi::class.java.methods.associateBy { it.name }
         private val verifyUser = 489000L
         // PRODUCTION_METHODS
     }

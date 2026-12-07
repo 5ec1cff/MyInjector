@@ -197,3 +197,30 @@ dexsql 确认 `%d GB` 同时出现在 `hl.j0(long, boolean, boolean)` 和另一�
 搜索列表/状态/控件和共用消息菜单检查通过，debug、release 构建通过。
 exteraGram 13.0.3 的两处搜索列表/状态失败在修改前也可复现，单独保留基线日志。
 设备日志、源码和检查结果保存在 `~/Documents/Codex/scratch/MyInjectorPriv/telegram-13.4.4-message-menu/`。
+
+## Telegram 13.4.4（74071）复读消息适配
+
+设备日志显示复读初始化卡在发送参数类定位。
+`SendMessageChatArguments`、`ChatObject`、`UserObject` 和相册分组的定位仍依赖旧包名。
+移除这些位置的包名条件，同时用发送方法参数、User 参数方法、按索引取消息的方法区分类似类，
+防止选中结构相似的 protobuf 类或聊天字段。新版发送参数类为 `uz9`，相册分组为 `uz6`。
+
+复读点击路径也改为使用实际解析出的成员：
+
+- 发送权限方法按完整参数类型定位，再按运行时签名排列实参。`canSendAnyMedia` 使用官方
+  [ChatObject.java 第 123 行](https://github.com/DrKLO/Telegram/blob/7606ec2c479e52973bb7f6bee76ce30dfa925370/TMessagesProj/src/main/java/org/telegram/messenger/ChatObject.java#L123)
+  的七种媒体权限组合，支持该方法被内联的版本。
+- 消息 ID、贴纸/动画表情判断、媒体与文档读取均使用解析后的方法，骰子判断沿用原方法对媒体类型的检查。
+- 文字工厂新版为 `h2a.a(long, String)`，按实际签名传入文字和会话 ID。
+  从完整工厂的参数写入定位通知、链接预览、回复和实体字段；按类型定位聊天参数与建议参数，
+  再从发送方法调用 `applyMonoForumPeerId` 时传入的字段定位 `monoForumPeer`。
+  实现依据官方 [SendMessagesHelper.java 第 12398 行](https://github.com/DrKLO/Telegram/blob/7606ec2c479e52973bb7f6bee76ce30dfa925370/TMessagesProj/src/main/java/org/telegram/messenger/SendMessagesHelper.java#L12398)
+  及[第 12458 行](https://github.com/DrKLO/Telegram/blob/7606ec2c479e52973bb7f6bee76ce30dfa925370/TMessagesProj/src/main/java/org/telegram/messenger/SendMessagesHelper.java#L12458)。
+
+静态检查补充复读运行时 API，现有 21 个权限场景和权限变化检查通过，测试也覆盖权限方法的参数调换。
+官方 13.4.4、13.3.1、13.2.2、13.1.1（72371）及 NaGram 12.10.3（1249）均通过本次九项回归：
+历史消息、搜索列表/状态/控件、复读、复读权限、共用消息菜单、显示消息 ID、隐藏电话号码。
+exteraGram 13.0.3 的两处搜索列表/状态失败在修改前也可复现，单独保留基线日志；其复读检查通过。
+debug、release 构建通过，已执行 `:app:installDebug` 安装到当前设备，实际菜单操作待重启宿主验证。
+设备日志和分析文件保存在
+`~/Documents/Codex/scratch/MyInjectorPriv/telegram-13.4.4-message-menu/`。

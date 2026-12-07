@@ -68,6 +68,8 @@ for name in ['TelegramFactoryFields', 'SearchStateDeobf', 'StickerStreamDeobf', 
     out.append(body(source(name)))
 for name, func in [('OpenLinkDialog', 'findOpenLinkDialog'), ('EmojiStickerMenu', 'findEmojiStickerMenu'), ('CopyPrivateChatLink', 'findCopyPrivateChatLink'), ('ShowDCInProfile', 'findProfileDataCenter'), ('HistoricalNewsOption', 'findHistoricalNews'), ('RepeatMessage', 'findRepeatMessage')]:
     out.append(function(source(name), func))
+for name in ['repeatMediaApis', 'repeatChatApis']:
+    out.append(function(source('RepeatMessage'), name))
 out.append(function(source('EmojiStickerMenu'), 'findEmojiStickerMenuDynamic'))
 out.append(function(source('FixAccessibilityNodeClassName'), 'findAccessibilityNodeProviders'))
 
@@ -110,7 +112,7 @@ for feature, api_sources in [
                '\n'.join(sorted(api_calls)) + '\n}')
 
 out.append((base / 'telegram_audit_extra.kt').read_text())
-permission_methods = '\n'.join(function(source('RepeatMessage'), name) for name in ['canSend', 'canSendWhileSearching'])
+permission_methods = '\n'.join(function(source('RepeatMessage'), name) for name in ['canChat', 'canSend', 'canSendWhileSearching'])
 permission_methods = permission_methods.replace('private fun canSend(', 'fun canSend(')
 out.append((base / 'telegram_repeat_permissions_test.kt').read_text().replace('// PRODUCTION_METHODS', permission_methods))
 
@@ -161,7 +163,7 @@ for name, call in [
     ('HistoricalNewsOption', 'findHistoricalNews(bridge, bridge.getMethodData(findCopyPrivateChatLink(bridge).getValue("createMenu"))!!.className).also { auditHistoricalNewsApis(bridge) }'),
     ('Anchored search list', 'findAnchoredSearch(bridge, bridge.getMethodData(findCopyPrivateChatLink(bridge).getValue("createMenu"))!!.className)'),
     ('Search controls', 'findSearchControls(bridge, bridge.getMethodData(findCopyPrivateChatLink(bridge).getValue("createMenu"))!!.className)'),
-    ('RepeatMessage', 'findCopyPrivateChatLink(bridge).let { findRepeatMessage(bridge, bridge.getMethodData(it.getValue("createMenu"))!!.className, it.getValue("createMenu"), it.getValue("options")) }')
+    ('RepeatMessage', 'findCopyPrivateChatLink(bridge).let { findRepeatMessage(bridge, bridge.getMethodData(it.getValue("createMenu"))!!.className, it.getValue("createMenu"), it.getValue("options")) }.also { auditRepeatRuntimeApis(bridge) }')
 ]:
     out.append(f'    checkFeature("{name}") {{ validateMap({call}) }}')
 out.append('''

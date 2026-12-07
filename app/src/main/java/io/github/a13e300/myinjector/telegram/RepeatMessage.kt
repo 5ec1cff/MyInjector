@@ -6,7 +6,6 @@ import io.github.a13e300.myinjector.arch.ObfsInfo
 import io.github.a13e300.myinjector.arch.ObfsTableCreator
 import io.github.a13e300.myinjector.arch.call
 import io.github.a13e300.myinjector.arch.callOrig
-import io.github.a13e300.myinjector.arch.callS
 import io.github.a13e300.myinjector.arch.getObj
 import io.github.a13e300.myinjector.arch.getObjSAs
 import io.github.a13e300.myinjector.arch.setObj
@@ -41,13 +40,32 @@ private class MessageRepeater(loader: ClassLoader, members: Map<String, ObfsInfo
     private val mentionName = loader.loadClass("org.telegram.tgnet.TLRPC\$TL_messageEntityMentionName")
     private val inputMention = loader.loadClass("org.telegram.tgnet.TLRPC\$TL_inputMessageEntityMentionName")
         .getDeclaredConstructor()
-    private val messagesController = telegramApiClass(loader, "org.telegram.messenger.MessagesController")
     private val inputUser = telegramApiMethod(loader, "org.telegram.messenger.MessagesController", "getInputUser", "long")
-    private val chatObject = telegramApiClass(loader, "org.telegram.messenger.ChatObject")
-    private val userObject = telegramApiClass(loader, "org.telegram.messenger.UserObject")
+    private val messageId = telegramApiMethod(loader, "org.telegram.messenger.MessageObject", "getId")
+    private val isSticker = telegramApiMethod(loader, "org.telegram.messenger.MessageObject", "isAnyKindOfSticker")
+    private val isEmoji = telegramApiMethod(loader, "org.telegram.messenger.MessageObject", "isAnimatedEmoji")
+    private val getDocument = telegramApiMethod(loader, "org.telegram.messenger.MessageObject", "getDocument")
+    private val getMedia = telegramApiMethod(loader, "org.telegram.messenger.MessageObject", "getMedia", "org.telegram.tgnet.TLRPC\$Message")
+    private val dice = loader.loadClass("org.telegram.tgnet.TLRPC\$TL_messageMediaDice")
+    private val chatMethods = repeatChatApis().mapValues { (name, params) ->
+        telegramApiMethod(loader, "org.telegram.messenger.ChatObject", name, *params.toTypedArray())
+    }
+    private val userMethods = listOf("isDeleted", "isReplyUser", "isBotForum").associateWith {
+        telegramApiMethod(loader, "org.telegram.messenger.UserObject", it, "org.telegram.tgnet.TLRPC\$User")
+    }
     private val blockedPeers = runCatching {
         telegramApiField(loader, "org.telegram.messenger.MessagesController", "blockePeers")
     }.getOrNull()
+
+    private fun canChat(name: String, vararg args: Any?): Boolean {
+        // R8 may inline canSendAnyMedia and reorder the other API arguments.
+        if (name == "canSendAnyMedia") return repeatMediaApis().any { canChat(it, *args) }
+        val method = chatMethods.getValue(name)
+        val ordered = method.parameterTypes.map { type ->
+            args.single { type.isInstance(it) || type == Int::class.javaPrimitiveType && it is Int }
+        }.toTypedArray()
+        return method.invoke(null, *ordered) as Boolean
+    }
 
     private fun canSend(chat: Any): Boolean {
         val input = fields.getValue("input").get(chat) as? View ?: return false
@@ -64,23 +82,23 @@ private class MessageRepeater(loader: ClassLoader, members: Map<String, ObfsInfo
         val user = fields.getValue("currentUser").get(chat)
         if (user != null) {
             val id = user.getObj("id") as Long
-            if (userObject.callS("isDeleted", user) == true || userObject.callS("isReplyUser", user) == true || id == 489000L) return false
+            if (userMethods.getValue("isDeleted").invoke(null, user) == true || userMethods.getValue("isReplyUser").invoke(null, user) == true || id == 489000L) return false
             val blocked = blockedPeers?.get(chat.call("getMessagesController")!!)
             if (blocked?.let { value -> value?.let { (it.call("indexOfKey", id) as Int) >= 0 } == true } == true) return false
         }
         val currentChat = fields.getValue("currentChat").get(chat) ?: return true
-        if (chatObject.callS("canSendMessages", currentChat) != true && chatObject.callS("canSendAnyMedia", currentChat) != true) return false
+        if (!canChat("canSendMessages", currentChat) && !canChat("canSendAnyMedia", currentChat)) return false
         val account = chat.call("getCurrentAccount") as Int
-        val subscriber = chatObject.callS("isMonoForum", currentChat) == true &&
-            chatObject.callS("canManageMonoForum", account, currentChat) != true
+        val subscriber = canChat("isMonoForum", currentChat) &&
+            !canChat("canManageMonoForum", account, currentChat)
         if (!subscriber) {
-            val notJoined = chatObject.callS("isNotInChat", currentChat) == true && userObject.callS("isBotForum", user) != true
-            val cannotWrite = chatObject.callS("canWriteToChat", currentChat) != true
+            val notJoined = canChat("isNotInChat", currentChat) && userMethods.getValue("isBotForum").invoke(null, user) != true
+            val cannotWrite = !canChat("canWriteToChat", currentChat)
             val mustJoin = currentChat.getObj("join_to_send") == true || fields.getValue("thread").get(chat) == null ||
-                chatObject.callS("isForum", currentChat) == true
+                canChat("isForum", currentChat)
             if ((notJoined || cannotWrite) && mustJoin) return false
             val topic = fields.getValue("forumTopic").get(chat)
-            if (topic?.getObj("closed") == true && chatObject.callS("canManageTopic", account, currentChat, topic) != true) return false
+            if (topic?.getObj("closed") == true && !canChat("canManageTopic", account, currentChat, topic)) return false
             if (methods.getValue("forumReplyRequired").invoke(chat) == true) return false
         }
         return true
@@ -95,7 +113,7 @@ private class MessageRepeater(loader: ClassLoader, members: Map<String, ObfsInfo
         else {
             @Suppress("UNCHECKED_CAST")
             messages.addAll(fields.getValue("groupMessages").get(group) as Collection<Any>)
-            messages.sortBy { it.call("getId") as Int }
+            messages.sortBy { messageId.invoke(it) as Int }
         }
         return MessageMenuAction(click = click@ { view ->
             // Rights can change while the menu is open.
@@ -135,10 +153,10 @@ private class MessageRepeater(loader: ClassLoader, members: Map<String, ObfsInfo
 
             // In threads and protected chats, TMoe repeats only the selected
             // sticker or text (including media captions), not the whole album.
-            val sticker = message.call("isAnyKindOfSticker") == true &&
-                message.call("isAnimatedEmoji") != true && message.call("isDice") != true
-            val document = if (sticker) message.call("getDocument") else null
             val owner = fields.getValue("messageOwner").get(message)
+            val sticker = isSticker.invoke(message) == true && isEmoji.invoke(message) != true &&
+                !dice.isInstance(getMedia.invoke(null, owner))
+            val document = if (sticker) getDocument.invoke(message) else null
             val text = owner.getObj("message") as String?
             val sendArgs = methods.getValue("chatArgs").invoke(chat)
             val monoPeer = methods.getValue("monoPeer").invoke(chat) as Long
@@ -155,15 +173,20 @@ private class MessageRepeater(loader: ClassLoader, members: Map<String, ObfsInfo
                 methods.getValue("sendSticker").invoke(helper, document, null, dialogId, thread, thread,
                     null, null, null, true, 0, 0, false, null, sendArgs, 0L, monoPeer, suggestion)
             } else {
-                val params = methods.getValue("textParams").invoke(null, text, dialogId)
-                params.setObj("notify", true)
-                params.setObj("searchLinks", false)
-                params.setObj("replyToMsg", thread)
-                params.setObj("replyToTopMsg", thread)
-                params.setObj("entities", copyEntities(owner.getObj("entities") as Collection<*>?, controller))
-                params.setObj("sendMessageChatArguments", sendArgs)
-                params.setObj("monoForumPeer", monoPeer)
-                params.setObj("suggestionParams", suggestion)
+                val factory = methods.getValue("textParams")
+                val params = factory.invoke(null, *factory.parameterTypes.map {
+                    val value: Any? = if (it == String::class.java) text else dialogId
+                    value
+                }.toTypedArray())
+                fun set(name: String, value: Any?) { fields.getValue("params.$name").set(params, value) }
+                set("notify", true)
+                set("searchLinks", false)
+                set("replyToMsg", thread)
+                set("replyToTopMsg", thread)
+                set("entities", copyEntities(owner.getObj("entities") as Collection<*>?, controller))
+                set("sendMessageChatArguments", sendArgs)
+                set("monoForumPeer", monoPeer)
+                set("suggestionParams", suggestion)
                 methods.getValue("sendText").invoke(helper, params)
             }
         })
@@ -185,7 +208,8 @@ private class MessageRepeater(loader: ClassLoader, members: Map<String, ObfsInfo
 }
 
 private val repeatFields = listOf("messageOwner", "dialog", "thread", "suggestion", "group", "groupMessages", "currentChat", "input", "restrictionOverlay",
-    "searchVisible", "channelButtons", "currentUser", "forumTopic")
+    "searchVisible", "channelButtons", "currentUser", "forumTopic") +
+    listOf("notify", "searchLinks", "replyToMsg", "replyToTopMsg", "entities", "sendMessageChatArguments", "monoForumPeer", "suggestionParams").map { "params.$it" }
 private val repeatKeys = repeatFields + listOf("forward", "slowMode", "monoPeer", "chatArgs",
     "sendSticker", "sendText", "textParams", "chatNoForwards", "userNoForwards", "forumReplyRequired")
 
@@ -223,8 +247,9 @@ internal fun findRepeatMessage(bridge: DexKitBridge, chat: String, createMenu: S
     // processSelectedOption first reads the selected album in its Retry branch;
     // the later GroupedMessages field holds the forwarding selection instead.
     val group = bridge.getMethodData(options)!!.usingFields.first { field ->
-        field.field.className == chat && field.field.typeName != message && field.field.typeName.startsWith("org.telegram.messenger.") && field.field.type.fields.any { it.typeName == "java.util.ArrayList" } &&
-            field.field.type.fields.any { it.typeName == "long" } && field.field.type.fields.any { it.typeName == "boolean" }
+        field.field.className == chat && field.field.typeName != message && field.field.type.fields.any { it.typeName == "java.util.ArrayList" } &&
+            field.field.type.fields.any { it.typeName == "long" } && field.field.type.fields.any { it.typeName == "boolean" } &&
+            field.field.type.methods.any { it.paramTypeNames == listOf("int") && it.returnTypeName == message }
     }.field
     val groupClass = bridge.getClassData(group.typeName)!!
     val groupMessageCandidates = groupClass.fields.filter { field ->
@@ -284,6 +309,28 @@ internal fun findRepeatMessage(bridge: DexKitBridge, chat: String, createMenu: S
         it.className == chat && it.paramCount == 0 && it.returnTypeName == "boolean" &&
             it.invokes.any { method -> method.descriptor == telegramApiMethod(bridge, "org.telegram.messenger.ChatObject", "canManageTopic", "int", "org.telegram.tgnet.TLRPC\$Chat", "org.telegram.tgnet.TLRPC\$TL_forumTopic").descriptor }
     }
+    val fullFactory = bridge.findMethod { matcher { declaredClass(params); returnType(params) } }.single {
+        it.paramCount >= 27 && it.paramTypeNames.take(2) == listOf("java.lang.String", "java.lang.String") &&
+            it.usingFields.count { field -> field.usingType == FieldUsingType.Write } == it.paramCount
+    }
+    val factoryFields = telegramFactoryFields(bridge, fullFactory)
+    // Validate the full factory's argument order before mapping its field writes.
+    check(fullFactory.paramTypeNames.slice(listOf(12, 13, 15, 17, 20)) ==
+        listOf(message, message, "boolean", "java.util.ArrayList", "boolean"))
+    val paramFields = mapOf("notify" to 20, "searchLinks" to 15, "replyToMsg" to 12, "replyToTopMsg" to 13, "entities" to 17)
+        .mapValues { (_, index) -> factoryFields[index].descriptor }.toMutableMap()
+    for ((name, type) in listOf("sendMessageChatArguments" to chatArgs, "suggestionParams" to suggestion)) {
+        paramFields[name] = bridge.findField { matcher { declaredClass(params); type(type) } }.single().descriptor
+    }
+    val sendText = bridge.findMethod { matcher { declaredClass(helper); paramTypes(params); returnType("void") } }.single()
+    val applyMono = bridge.findMethod { matcher {
+        declaredClass(helper); paramTypes("org.telegram.tgnet.TLRPC\$TL_messages_sendMessage", "long")
+        addUsingField { name("monoforum_peer_id") }
+    } }.single()
+    paramFields["monoForumPeer"] = bridge.getClassData(params)!!.fields.singleOrNull { it.name == "monoForumPeer" }?.descriptor
+        ?: scanTelegramDex(bridge, sendText).calls.filter { it.method.descriptor == applyMono.descriptor }
+            .mapNotNull { it.args[1]?.field }.distinctBy { it.descriptor }
+            .single { it.className == params && it.typeName == "long" }.descriptor
     return mapOf(
         "messageOwner" to telegramApiField(bridge, "org.telegram.messenger.MessageObject", "messageOwner").descriptor,
         "input" to input.descriptor,
@@ -315,9 +362,22 @@ internal fun findRepeatMessage(bridge: DexKitBridge, chat: String, createMenu: S
         } }.single().descriptor,
         "chatArgs" to bridge.findMethod { matcher { declaredClass(chat); paramTypes(); returnType(chatArgs) } }.single().descriptor,
         "sendSticker" to sticker.descriptor,
-        "sendText" to bridge.findMethod { matcher { declaredClass(helper); paramTypes(params); returnType("void") } }.single().descriptor,
+        "sendText" to sendText.descriptor,
         "textParams" to bridge.findMethod { matcher { declaredClass(params); paramCount(2); returnType(params) } }.single { it.paramTypeNames.sorted() == listOf("java.lang.String", "long") }.descriptor,
         "chatNoForwards" to restriction("isChatNoForwards", "org.telegram.tgnet.TLRPC\$Chat"),
         "userNoForwards" to restriction("isUserNoForwards", "long")
-    )
+    ) + paramFields.mapKeys { "params.${it.key}" }
+}
+
+internal fun repeatMediaApis(): List<String> {
+    return listOf("canSendPhoto", "canSendVideo", "canSendRoundVideo", "canSendVoice", "canSendDocument", "canSendMusic", "canSendStickers")
+}
+
+internal fun repeatChatApis(): Map<String, List<String>> {
+    val chat = "org.telegram.tgnet.TLRPC\$Chat"
+    return (repeatMediaApis() + listOf("canSendMessages", "isMonoForum", "isNotInChat", "canWriteToChat", "isForum"))
+        .associateWith { listOf(chat) } + mapOf(
+            "canManageMonoForum" to listOf("int", chat),
+            "canManageTopic" to listOf("int", chat, "org.telegram.tgnet.TLRPC\$TL_forumTopic"),
+        )
 }

@@ -225,3 +225,18 @@ private fun auditStickerPackRefresh(bridge: DexKitBridge, members: Map<String, S
     check(listener.usingFields.any { it.field.descriptor == members.getValue("event") })
     check(bridge.getFieldData(members.getValue("event"))!!.className == method("post").className)
 }
+
+private fun auditRepeatRuntimeApis(bridge: DexKitBridge) {
+    for ((name, params) in repeatChatApis()) {
+        telegramApiMethod(bridge, "org.telegram.messenger.ChatObject", name, *params.toTypedArray())
+    }
+    for (name in listOf("isDeleted", "isReplyUser", "isBotForum")) {
+        telegramApiMethod(bridge, "org.telegram.messenger.UserObject", name, "org.telegram.tgnet.TLRPC\$User")
+    }
+    for (name in listOf("getId", "isAnyKindOfSticker", "isAnimatedEmoji", "getDocument")) {
+        telegramApiMethod(bridge, "org.telegram.messenger.MessageObject", name)
+    }
+    telegramApiMethod(bridge, "org.telegram.messenger.MessageObject", "getMedia", "org.telegram.tgnet.TLRPC\$Message")
+    telegramApiMethod(bridge, "org.telegram.messenger.MessagesController", "getInputUser", "long")
+    telegramApiField(bridge, "org.telegram.messenger.MessagesController", "blockePeers")
+}
