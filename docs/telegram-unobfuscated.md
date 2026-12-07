@@ -139,3 +139,26 @@ dexsql 确认设置页 `v41.f0` 同时调用 `k51.C(CharSequence)` 和 `k51.u(Ch
 debug、release 构建通过。
 源码与日志保存在 `~/Documents/Codex/scratch/MyInjectorPriv/telegram-topic-switch/`。
 用户实测反馈话题上拉拦截有效。
+
+## Telegram 13.4.4（74071）显示消息 ID 适配
+
+从当前 ADB 设备提取官方 Play 版 base APK 和 arm64、xxhdpi split，保存在
+`~/Documents/Codex/scratch/MyInjectorPriv/telegram-13.4.4-show-msg-id/`。
+三个 APK 的 ZIP 校验通过，base APK 的 SHA-256 为
+`b34c7e7d6f399454bab514f5dcc8100b5826289d52bba9f61baaf981f1fc9389`。
+
+新版混淆了包名，`AndroidUtilities` 变成根包下的 `hl`。
+原规则要求包含 `%d GB` 的类必须位于 `org.telegram.messenger`，因此 `ShowMsgId.locateTimeWidth`
+解析 `dp(float)` 时找不到类。修改前在提取的 APK 上复现了同一错误。
+
+dexsql 确认 `%d GB` 同时出现在 `hl.j0(long, boolean, boolean)` 和另一处界面代码中。
+现在通过字符串、完整参数类型、返回值和 static 修饰符定位文件大小格式化方法，再取其声明类，
+不再依赖包名。签名对应官方 [AndroidUtilities.java 第 4006–4033 行](https://github.com/DrKLO/Telegram/blob/7606ec2c479e52973bb7f6bee76ce30dfa925370/TMessagesProj/src/main/java/org/telegram/messenger/AndroidUtilities.java#L4006-L4033)。
+新版 `dp(float)` 为 `hl.M(float)`，仍读取 density、乘入参数并调用 `Math.ceil`。
+显示消息 ID 的时间测量方法定位为 `b92.Z2(zz6)`，现有文本和宽度处理不需要改动。
+失败项没有成功缓存，无需调整缓存版本。
+
+静态检查补齐 `ShowMsgId.onHook` 单独解析的 API：`messageOwner`、`getFromChatId` 和 `getDialogId`。
+官方 13.4.4、13.3.1、13.2.2、13.1.1（72371）、NaGram 12.10.3（1249）和 exteraGram 13.0.3
+均通过 `--feature ShowMsgId` 检查，debug、release 构建通过。
+已执行 `:app:installDebug`，将 `402-1417910` 安装到当前设备；用户实测显示消息 ID 已恢复。

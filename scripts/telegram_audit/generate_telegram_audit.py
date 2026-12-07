@@ -96,13 +96,17 @@ for name, (start, end) in prefixes.items():
     code = s[s.index(start):s.index(end)]
     out.append('private fun audit' + name + '(creator: ObfsTableCreator) {\n' + code + '\n}')
 
-# 检查运行时单独解析的 API，避免只检查 findHistoricalNews 而漏掉初始化失败。
-history_apis = set()
-for name in ['HistoricalNewsOption', 'AnchoredMessageSearch', 'SearchFiltersUi']:
-    for kind, args in re.findall(r'\b(telegramApi(?:Class|Method|Field))\((?:classLoader|loader), ("[^\n]+?)\)', source(name)):
-        history_apis.add(f'    {kind}(bridge, {args})')
-out.append('private fun auditHistoricalNewsApis(bridge: DexKitBridge) {\n' +
-           '\n'.join(sorted(history_apis)) + '\n}')
+# 同时检查 onHook 单独解析的 API，避免只检查 deobf 而漏掉初始化失败。
+for feature, api_sources in [
+    ('HistoricalNews', ['HistoricalNewsOption', 'AnchoredMessageSearch', 'SearchFiltersUi']),
+    ('ShowMsgId', ['ShowMsgId']),
+]:
+    api_calls = set()
+    for name in api_sources:
+        for kind, args in re.findall(r'\b(telegramApi(?:Class|Method|Field))\((?:classLoader|loader), ("[^\n]+?)\)', source(name)):
+            api_calls.add(f'    {kind}(bridge, {args})')
+    out.append(f'private fun audit{feature}Apis(bridge: DexKitBridge) {{\n' +
+               '\n'.join(sorted(api_calls)) + '\n}')
 
 out.append((base / 'telegram_audit_extra.kt').read_text())
 permission_methods = '\n'.join(function(source('RepeatMessage'), name) for name in ['canSend', 'canSendWhileSearching'])
@@ -135,6 +139,8 @@ fun auditAll(bridge: DexKitBridge, features: Set<String> = emptySet()) {
 ''')
 for name in classes:
     validation = '.also { auditTopicSwitching(bridge, it) }' if name == 'ProhibitChannelSwitching' else ''
+    if name == 'ShowMsgId':
+        validation = f'.also {{ audit{name}Apis(bridge) }}'
     out.append(f'    checkFeature("{name}") {{ Audit{name}.deobf(creator()){validation} }}')
 for name in prefixes:
     out.append(f'    checkFeature("{name}") {{ audit{name}(creator()) }}')

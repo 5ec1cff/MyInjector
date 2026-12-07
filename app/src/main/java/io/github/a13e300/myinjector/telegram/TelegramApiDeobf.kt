@@ -39,7 +39,12 @@ internal fun telegramApiClass(bridge: DexKitBridge, name: String): String {
         }.single()
         base.methods.single { it.name == factories.getValue(simple) && it.paramCount == 0 }.returnType!!
     } else when (simple) {
-        "AndroidUtilities" -> strings("%d GB")
+        // New builds also rename packages. Distinguish formatFileSize from UI text.
+        "AndroidUtilities" -> bridge.findMethod { matcher {
+            usingEqStrings("%d GB")
+            paramTypes("long", "boolean", "boolean")
+            returnType("java.lang.String")
+        } }.single { Modifier.isStatic(it.modifiers) }.declaredClass!!
         "ChatObject" -> strings("AttachPhotoRestricted", "AttachVideoRestricted")
         "Emoji" -> strings("emojis2")
         "EmojiData" -> strings("☺", "☕")
