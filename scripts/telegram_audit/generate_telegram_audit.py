@@ -105,6 +105,7 @@ for feature, api_sources in [
     ('HidePhoneNumber', ['HidePhoneNumber', 'TelegramApi']),
     ('AddInfoContainer', ['AddInfoContainer', 'TelegramApi']),
     ('SendImageWithHighQualityByDefault', ['SendImageWithHighQualityByDefault']),
+    ('SaveSecretImage', ['SaveSecretImage']),
 ]:
     api_calls = set()
     for name in api_sources:
@@ -161,7 +162,7 @@ for name, call in [
     ('RefreshStickerPacks', 'findStickerPackRefresh(bridge).also { auditStickerPackRefresh(bridge, it) }'),
     ('FixAccessibilityNodeClassName', 'findAccessibilityNodeProviders(bridge)'),
     ('CopyPrivateChatLink', 'findCopyPrivateChatLink(bridge)'),
-    ('SaveSecretImage', 'findSaveSecretImage(bridge, base.className)'),
+    ('SaveSecretImage', 'findSaveSecretImage(bridge, base.className).also { auditSaveSecretImageApis(bridge) }'),
     ('AddSubItemChannel', 'findProfileMenu(bridge)'),
     ('AddInfoContainer', 'findInfoContainer(bridge, findProfileMenu(bridge).getValue("menu")).also { auditAddInfoContainerApis(bridge) }'),
     ('Anchored search state', 'findSearchState(bridge, bridge.getMethodData(findCopyPrivateChatLink(bridge).getValue("createMenu"))!!.className)'),

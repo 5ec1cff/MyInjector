@@ -137,10 +137,10 @@ private fun findSaveSecretImageDynamic(bridge: DexKitBridge, baseFragment: Strin
             it.result.method.returnType?.superClass?.name in listOf("android.view.View", "android.widget.FrameLayout")
     }
     val switch = pv.findMethod { matcher {
-        paramTypes("int", "boolean", "boolean", "boolean")
+        paramCount(4)
         addUsingField { descriptor("Lorg/telegram/tgnet/TLRPC\$Message;->noforwards:Z") }
         usingTelegramResource(bridge, "string", "AttachDocument")
-    } }.single()
+    } }.single { it.paramTypeNames.sorted() == listOf("boolean", "boolean", "boolean", "int") }
     return mapOf("fill" to fill.descriptor, "messageType" to type.descriptor, "options" to options.descriptor,
         "selected" to selected.descriptor, "open" to open.descriptor, "instance" to instance.descriptor,
         "parent" to parent.descriptor, "theme" to theme.descriptor, "parentActivity" to parentActivity.descriptor,

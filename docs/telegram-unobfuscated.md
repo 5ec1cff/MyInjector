@@ -318,3 +318,9 @@ PhotoEntry 已混淆为 `oj6`，原包名限制失效。字符串 `MotionPhotoXm
 AlertDialog 中性按钮文字字段被 R8 从 CharSequence 收窄为 String，原类型查询失效。
 现在允许这两种字段类型；写入的 fix 标题仍是 String，无需改动按钮回调或正文标记逻辑。
 六个 APK 静态回归通过。
+
+### 保存限时媒体
+
+新版 PhotoViewer 的图片切换方法从 `(int, boolean, boolean, boolean)` 调换为 `(boolean, boolean, boolean, int)`。
+保留 noforwards 字段及 AttachDocument 资源锚点，改为核对参数类型集合；拦截回调不读取参数，无需修改保存逻辑。
+六个 APK 的成员定位及模糊预览、文件路径运行时 API 检查通过。
