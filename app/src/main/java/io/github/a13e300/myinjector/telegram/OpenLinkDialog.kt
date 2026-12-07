@@ -141,7 +141,7 @@ private fun findOpenLinkDialog(bridge: DexKitBridge): Map<String, String> {
             call.method.descriptor in setters.map { it.descriptor } && call.args.first().isResource("Copy")
         }.method
     val neutralFields = neutral.usingFields.filter { it.usingType == FieldUsingType.Write }.map { it.field }.distinctBy { it.descriptor }
-    val text = neutralFields.single { it.typeName == "java.lang.CharSequence" }
+    val text = neutralFields.single { it.typeName in listOf("java.lang.CharSequence", "java.lang.String") }
     val listener = neutralFields.single { it.typeName == positive.paramTypeNames[1] }
     val dialog = bridge.getClassData(text.className)!!
     val show = dialog.methods.single { it.name == "show" && it.paramCount == 0 }

@@ -312,3 +312,9 @@ FileLoadOperation 的 volatile 状态被 R8 压缩为 byte，旧规则只接受 
 PhotoEntry 已混淆为 `oj6`，原包名限制失效。字符串 `MotionPhotoXmpParser` 也被两个媒体解析器使用，
 现在再要求父类包含 Boolean 编辑状态字段以定位图片条目，保留既有高清设置和隐藏角标逻辑。
 静态检查补充构造/重置及视频判断所需的运行时 API，六个 APK 均通过。
+
+### 链接修复对话框
+
+AlertDialog 中性按钮文字字段被 R8 从 CharSequence 收窄为 String，原类型查询失效。
+现在允许这两种字段类型；写入的 fix 标题仍是 String，无需改动按钮回调或正文标记逻辑。
+六个 APK 静态回归通过。
