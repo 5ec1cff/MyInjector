@@ -240,3 +240,15 @@ private fun auditRepeatRuntimeApis(bridge: DexKitBridge) {
     telegramApiMethod(bridge, "org.telegram.messenger.MessagesController", "getInputUser", "long")
     telegramApiField(bridge, "org.telegram.messenger.MessagesController", "blockePeers")
 }
+
+private fun auditDefaultSearchTab(bridge: DexKitBridge, table: ObfsTable) {
+    val open = bridge.getMethodData(table.getValue("ChatActivityOpenHashTagSearch").descriptor)!!
+    val page = bridge.getFieldData(table.getValue("ChatActivityDefaultSearchPage").descriptor)!!
+    check(page.typeName in listOf("int", "byte"))
+    val scroll = bridge.getMethodData(table.getValue("ViewPagerFixedTabsViewScrollToTab").descriptor)!!
+    val position = table.getValue("ViewPagerFixedTabsViewCurrentPosition").descriptor
+    val getter = bridge.getClassData(scroll.className)!!.methods.single { it.name == "getCurrentPosition" && it.paramCount == 0 }
+    check(getter.usingFields.single().field.descriptor == position)
+    val switch = scanTelegramDex(bridge, open).calls.single { it.method.descriptor == scroll.descriptor }
+    check(switch.args.size == 2 && switch.args.all { it?.field?.descriptor == page.descriptor })
+}

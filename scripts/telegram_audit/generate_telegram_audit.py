@@ -144,6 +144,8 @@ for name in classes:
     validation = '.also { auditTopicSwitching(bridge, it) }' if name == 'ProhibitChannelSwitching' else ''
     if name in ['ShowMsgId', 'HidePhoneNumber']:
         validation = f'.also {{ audit{name}Apis(bridge) }}'
+    if name == 'DefaultSearchTab':
+        validation = '.also { auditDefaultSearchTab(bridge, it) }'
     out.append(f'    checkFeature("{name}") {{ Audit{name}.deobf(creator()){validation} }}')
 for name in prefixes:
     out.append(f'    checkFeature("{name}") {{ audit{name}(creator()) }}')

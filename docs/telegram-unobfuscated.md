@@ -224,3 +224,22 @@ exteraGram 13.0.3 的两处搜索列表/状态失败在修改前也可复现，�
 debug、release 构建通过，已执行 `:app:installDebug` 安装到当前设备，实际菜单操作待重启宿主验证。
 设备日志和分析文件保存在
 `~/Documents/Codex/scratch/MyInjectorPriv/telegram-13.4.4-message-menu/`。
+
+## Telegram 13.4.4（74071）hashtag 默认搜索本频道适配
+
+设备日志显示 `DefaultSearchTab` 在 `ChatActivityDefaultSearchPage` 查询时报 `NoResultException`，
+修改前的静态检查复现同一错误。新版 R8 将 `defaultSearchPage` 从 int 压缩为 byte，
+实际字段为 `rr1.G1:B`；旧版如 13.3.1 仍为 int。
+
+字段定位改为接受 int 或 byte，仍要求它由 hashtag 搜索入口写入。
+运行时按实际类型调用 `Field.setInt` 或 `Field.setByte` 写入本频道页索引 0，
+保留原有标签切换拦截。源码对应官方
+[ChatActivity.java 第 36890 行](https://github.com/DrKLO/Telegram/blob/7606ec2c479e52973bb7f6bee76ce30dfa925370/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java#L36890)
+及[第 36922 行](https://github.com/DrKLO/Telegram/blob/7606ec2c479e52973bb7f6bee76ce30dfa925370/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java#L36922)。
+
+静态检查增加两项关联验证：默认页字段同时传入 `scrollToTab` 的两个参数；
+选中标签字段与 `getCurrentPosition` 读取的字段相同。
+官方 13.4.4、13.3.1、13.2.2、13.1.1（72371）、NaGram 12.10.3（1249）及 exteraGram 13.0.3
+均通过 `DefaultSearchTab` 静态回归，debug、release 构建通过。
+已执行 `:app:installDebug` 安装到当前设备，实际 hashtag 搜索效果待重启宿主验证。
+日志、源码和检查结果保存在 `~/Documents/Codex/scratch/MyInjectorPriv/telegram-13.4.4-hashtag/`。

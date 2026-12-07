@@ -4,7 +4,6 @@ import io.github.a13e300.myinjector.arch.ObfsTable
 import io.github.a13e300.myinjector.arch.ObfsTableCreator
 import io.github.a13e300.myinjector.arch.hook
 import io.github.a13e300.myinjector.arch.hookBefore
-import io.github.a13e300.myinjector.arch.setObj
 import io.github.a13e300.myinjector.arch.toObfsInfo
 
 // 强制在频道中点击 hash tag 时默认搜索本频道（原行为是搜索「全部帖子」）
@@ -29,15 +28,15 @@ class DefaultSearchTab : MyDynHook("defaultSearchTab") {
 
         val chatActivityDefaultSearchPageField =
             creator.create("ChatActivityDefaultSearchPage") { bridge ->
+                // R8 can store the page index as a byte instead of an int.
                 bridge.findField {
                     matcher {
                         declaredClass(openHashTagSearch.className)
                         addWriteMethod {
                             descriptor(openHashTagSearch.descriptor)
                         }
-                        type("int")
                     }
-                }.single().toObfsInfo()
+                }.single { it.typeName in listOf("int", "byte") }.toObfsInfo()
             }
 
         val viewPagerFixedTabsViewScrollToTab =
@@ -87,6 +86,9 @@ class DefaultSearchTab : MyDynHook("defaultSearchTab") {
         val ViewPagerFixedTabsViewScrollToTab = table["ViewPagerFixedTabsViewScrollToTab"]!!
         val ViewPagerFixedTabsViewCurrentPosition = table["ViewPagerFixedTabsViewCurrentPosition"]!!
         val chatActivity = findClass(ChatActivityOpenHashTagSearch.className)
+        val defaultSearchPageField =
+            chatActivity.getDeclaredField(ChatActivityDefaultSearchPage.memberName)
+                .also { it.isAccessible = true }
         val viewPagerFixedTabsView =
             findClass(ViewPagerFixedTabsViewScrollToTab.className)
         val inOpenHashTagSearch = ThreadLocal<Boolean>()
@@ -101,7 +103,11 @@ class DefaultSearchTab : MyDynHook("defaultSearchTab") {
             },
             after = { param ->
                 inOpenHashTagSearch.set(false)
-                param.thisObject.setObj(ChatActivityDefaultSearchPage.memberName, 0)
+                if (defaultSearchPageField.type == Byte::class.javaPrimitiveType) {
+                    defaultSearchPageField.setByte(param.thisObject, 0)
+                } else {
+                    defaultSearchPageField.setInt(param.thisObject, 0)
+                }
             }
         )
         viewPagerFixedTabsView.hookBefore(
