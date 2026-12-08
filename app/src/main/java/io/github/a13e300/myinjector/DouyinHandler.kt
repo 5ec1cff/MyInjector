@@ -23,6 +23,7 @@ import io.github.a13e300.myinjector.douyin.DouyinForceSave
 import io.github.a13e300.myinjector.douyin.DouyinOriginalDownload
 import io.github.a13e300.myinjector.douyin.DouyinShare
 import io.github.a13e300.myinjector.douyin.DouyinVideoSize
+import io.github.a13e300.myinjector.douyin.DouyinPhotoAudio
 import io.github.a13e300.myinjector.douyin.DouyinFeature
 import io.github.a13e300.myinjector.douyin.DouyinHookConfig
 import io.github.a13e300.myinjector.douyin.DouyinSettingsDialog
@@ -73,6 +74,9 @@ internal class DouyinHandler : DynHookManager<DouyinHookConfig>() {
                 currentSettings.isEnabled(DouyinFeature.ORIGINAL_DOWNLOAD) &&
                     !hookErrors.containsKey(DouyinFeature.ORIGINAL_DOWNLOAD.key)
             }, report)
+        }
+        install(DouyinFeature.PHOTO_AUDIO) { enabled, report ->
+            DouyinPhotoAudio.install(classLoader, loadPackageParam.appInfo, enabled, report)
         }
     }
 

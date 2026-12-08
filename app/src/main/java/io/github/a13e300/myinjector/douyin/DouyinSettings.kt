@@ -15,6 +15,8 @@ internal enum class DouyinFeature(val key: String, val title: String, val summar
         "视频使用播放源并跳过水印及片尾合成，图文使用无水印图片源"),
     VIDEO_SAVE_SIZE("showVideoSize", "显示视频大小",
         "开启无水印保存时，在长按和分享菜单的保存按钮显示播放源大小；大小缺失时不显示，不联网探测"),
+    PHOTO_AUDIO("savePhotoAudio", "保存图文音频",
+        "在图文长按菜单的保存到相册下方增加保存音频，源文件保存到 Music/Douyin"),
 }
 
 internal data class DouyinHookConfig(

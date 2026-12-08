@@ -86,6 +86,32 @@ internal fun locateDouyinDownloadAction(bridge: DexKitBridge): ObfsInfo = bridge
     }
 }.single().toObfsInfo()
 
+internal fun locateDouyinAudioMenu(bridge: DexKitBridge): Map<String, ObfsInfo> {
+    val create = bridge.findMethod {
+        matcher {
+            declaredClass("com.ss.android.ugc.aweme.feed.long_press_panel.modules.business.homepage.LppDownloadModule")
+            paramTypes("android.content.Context", "android.view.ViewGroup")
+            returnType("android.view.View")
+        }
+    }.single()
+    val item = create.invokes.distinctBy { it.descriptor }.single {
+        Modifier.isStatic(it.modifiers) &&
+            it.returnTypeName == "com.ss.android.ugc.aweme.feed.long_press_panel.ui.framework.LongPressPanelCommonItemView" &&
+            it.paramTypeNames == listOf("android.content.Context",
+                "com.ss.android.ugc.aweme.feed.long_press_panel.model.LongPressPanelParams")
+    }
+    val dismiss = bridge.findMethod {
+        matcher {
+            declaredClass("com.ss.android.ugc.aweme.feed.long_press_panel.modules.LongPressPanelAbsModule")
+            paramCount(0)
+            returnType("void")
+        }
+    }.single { method ->
+        method.invokes.any { it.className == "androidx.lifecycle.LiveData" && it.methodName == "setValue" }
+    }
+    return mapOf("item" to item.toObfsInfo(), "dismiss" to dismiss.toObfsInfo())
+}
+
 internal fun locateDouyinRealDownload(bridge: DexKitBridge, actionClass: String): ObfsInfo = bridge.findMethod {
     matcher {
         declaredClass(actionClass)
