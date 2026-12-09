@@ -380,11 +380,13 @@ def resolve_rust(elf):
 
     receiver_path = "ContextImpl17register_receiver08Receiver"
     receive = function((receiver_path, "10on_receive"))
-    pending_set = function((receiver_path, "18set_pending_result"))
+    # 链接器可能把相同 setter 合并到其他 Receiver 的符号下。
+    pending_set = {s["rva"] for s in c.symbols if all(p in s["name"] for p in
+                   ("BroadcastReceiver_MV", "18set_pending_result"))}
     pending_get = function((receiver_path, "19get_pennding_result"))
     drop = function((receiver_path, "destroy_box"))
     receiver = one((v for v in tables({receive}, 3, 0x1f)
-                    if relocs.get(v+32) == pending_set and relocs.get(v+40) == pending_get), "receiver 虚表")
+                    if relocs.get(v+32) in pending_set and relocs.get(v+40) == pending_get), "receiver 虚表")
     box = one(tables({drop}, 3, 7), "receiver RBox 虚表")
     mutex = one(tables({function(("parking_lot5mutex4lock",))}, 2, 0xf), "Mutex 虚表")
     string = one(tables({function(("14destructor_vechE",))}, 3, 0xf), "RString 虚表")

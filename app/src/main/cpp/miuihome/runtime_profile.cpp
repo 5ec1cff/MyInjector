@@ -71,10 +71,17 @@ bool resolveDart(const Elf &elf, RuntimeProfile &p, ResolverError &e) {
     if (snapshot.size() != 1)
         return fail(e, "VM snapshot data not unique");
     Bytes vm = elf.at(snapshot[0].rva, 256);
-    static constexpr char version[] = "5d85d85296400e9b3992193deed317c9";
+    static constexpr const char *versions[] = {
+        "5d85d85296400e9b3992193deed317c9",
+        "8b37a6c80a5a0008a5685e39e76642e9",
+    };
     uint32_t magic = 0;
     vm.read(0, magic);
-    if (!vm.size || magic != 0xdcdcf5f5 || memcmp(vm.data + 20, version, 32))
+    bool supported = false;
+    if (vm.size)
+        for (auto version : versions)
+            supported |= memcmp(vm.data + 20, version, 32) == 0;
+    if (!vm.size || magic != 0xdcdcf5f5 || !supported)
         return fail(e, "unsupported Dart VM snapshot ABI");
     const char *features = reinterpret_cast<const char *>(vm.data + 52);
     const auto *end = static_cast<const char *>(memchr(features, 0, vm.size - 52));
@@ -432,24 +439,41 @@ bool receiverConstruction(const Elf &elf, const Symbol &owner, const RustLayout 
     }
     return false;
 }
+bool pendingMethods(const Elf &elf, uintptr_t set, uintptr_t get) {
+    // Receiver 的 pending 字段仍为 +32，setter 必须保留克隆与释放的所有权规则。
+    const uint32_t setter[] = {
+        0xa9be7bfd, 0xa9014ff4, 0x910003fd, 0xaa0003f3, 0xb40000a1, 0xaa0103e0,
+        0, 0xaa0003f4, 0x14000002, 0xaa1f03f4, 0xf9401260, 0xb4000040,
+        0, 0xf9001274, 0xa9414ff4, 0xa8c27bfd, 0xd65f03c0,
+    };
+    for (unsigned i = 0; i < sizeof(setter) / sizeof(setter[0]); ++i)
+        if (setter[i] && elf.instruction(set + i * 4) != setter[i]) return false;
+    return importCall(elf, set + 24, "pending_result_clone") &&
+           importCall(elf, set + 48, "pending_result_delete") &&
+           elf.instruction(get) == 0xf9401000 && elf.instruction(get + 4) == 0xd65f03c0;
+}
 bool resolveRust(const Elf &elf, RuntimeProfile &p, ResolverError &e) {
     MiniDebug debug;
     if (!debug.init(elf, e))
         return false;
     RustLayout &r = p.rust;
-    uintptr_t receive = 0, set = 0, get = 0, drop = 0, lock = 0, stringDrop = 0;
+    uintptr_t receive = 0, get = 0, drop = 0, lock = 0, stringDrop = 0;
     constexpr std::string_view receiver = "ContextImpl17register_receiver08Receiver";
     if (!function(debug, {receiver, "10on_receive"}, receive, e) ||
-        !function(debug, {receiver, "18set_pending_result"}, set, e) ||
         !function(debug, {receiver, "19get_pennding_result"}, get, e) ||
         !function(debug, {receiver, "destroy_box"}, drop, e) ||
         !function(debug, {"parking_lot5mutex4lock"}, lock, e) ||
         !function(debug, {"14destructor_vechE"}, stringDrop, e))
         return false;
+    // 相同 setter 可能被链接器合并到其他 Receiver 的符号下，从真实虚表确认。
+    std::set<uintptr_t> setters;
+    for (const auto &s : debug.elf.symbols)
+        if (s.type == STT_FUNC && hasParts(s.name, {"BroadcastReceiver_MV", "18set_pending_result"}))
+            setters.insert(s.rva);
     std::set<uintptr_t> receivers;
     for (auto address : tables(elf, {receive}, 3, 0x1f)) {
         uintptr_t a = 0, b = 0;
-        if (elf.relative(address + 32, a) && a == set && elf.relative(address + 40, b) && b == get)
+        if (elf.relative(address + 32, a) && setters.count(a) && elf.relative(address + 40, b) && b == get)
             receivers.insert(address);
     }
     if (!unique(receivers, r.receiverVtable, e, "receiver vtable") ||
@@ -457,6 +481,9 @@ bool resolveRust(const Elf &elf, RuntimeProfile &p, ResolverError &e) {
         !unique(tables(elf, {lock}, 2, 0xf), r.mutexVtable, e, "Mutex vtable") ||
         !unique(tables(elf, {stringDrop}, 3, 0xf), r.stringVtable, e, "RString vtable"))
         return false;
+    uintptr_t setter = 0;
+    if (!elf.relative(r.receiverVtable + 32, setter) || !pendingMethods(elf, setter, get))
+        return fail(e, "receiver pending-result ownership ABI changed");
     std::set<uintptr_t> clones;
     for (const auto &s : debug.elf.symbols)
         if (s.type == STT_FUNC &&

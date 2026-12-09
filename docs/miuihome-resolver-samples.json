@@ -193,5 +193,70 @@
         "mini_symbol_count": 22987
       }
     }
+  },
+  {
+    "apk": "系统桌面_RELEASE-8.01.02.9248-261013-11112305-R.apk",
+    "apk_sha256": "02bdf590f40c8a403aec907f616d9dfc3202297932ce1d27fee292819b4a3aaa",
+    "libapp.so": {
+      "sha256": "2c624c28a729fac0b207210457bab6916e84d1fe56e8dc349ef82f3a48ce52f5",
+      "size": 30387016,
+      "resolved": {
+        "targets": {
+          "drag_start": "0x116cebc",
+          "drag_end_vertical": "0x116a85c",
+          "drag_end_horizontal": "0x116c32c",
+          "pointer": "0x19cd880",
+          "commit": "0xeba580",
+          "menu_down": "0x11fe170",
+          "menu_up": "0x11fe09c",
+          "menu_click": "0x1201d10"
+        },
+        "fields": {
+          "controller_task": "0x223",
+          "model_info": "0xf",
+          "info_key": "0x7",
+          "task_id": "0x7",
+          "user_id": "0x23",
+          "key_intent": "0x1f",
+          "intent_component": "0x1f",
+          "intent_package": "0x23",
+          "component_package": "0x7",
+          "info_top_activity": "0x7f",
+          "pointer_delta": "0x33"
+        },
+        "cids": {
+          "menu_state": "0x1be9",
+          "down_transformed": "0x17b8",
+          "down_raw": "0x1aa0",
+          "up_transformed": "0x17b4",
+          "up_raw": "0x1a9c",
+          "move_transformed": "0x17b6",
+          "move_raw": "0x1a9e",
+          "cancel_transformed": "0x17a2",
+          "cancel_raw": "0x1a94"
+        },
+        "snapshot_hash": "8b37a6c80a5a0008a5685e39e76642e9",
+        "mini_symbol_count": 80623
+      }
+    },
+    "libapp_launcher.so": {
+      "sha256": "ac8bf99bb05cd2a3493b26e5a04377d4c3d059c732ba70469332aeb0d9b5c1c8",
+      "size": 16517296,
+      "resolved": {
+        "runtime_slot": "0xf68130",
+        "runtime_state": "0xf68138",
+        "runtime_confirmations": 3,
+        "receiver_vtable": "0xe586c0",
+        "box_vtable": "0xe7dac0",
+        "mutex_vtable": "0xefe718",
+        "arc_vtable": "0xedb528",
+        "arc_candidates": 5,
+        "receiver_owners": [
+          "0x6692e8"
+        ],
+        "string_vtable": "0xefe0c0",
+        "mini_symbol_count": 23231
+      }
+    }
   }
 ]

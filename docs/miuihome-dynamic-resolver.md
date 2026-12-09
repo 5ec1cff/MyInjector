@@ -1,6 +1,6 @@
 # Rust 桌面动态解析实现
 
-结论：7751、8584、8593 三份 APK 可以采用同一套规则定位现有 hook 的主要依赖，
+结论：7751、8584、8593 和 9248 的 APK 可以采用同一套规则定位现有 hook 的主要依赖，
 不需要为每个版本填写 RVA。动态解析已接入模块，C++ 实现在
 [`runtime_profile.cpp`](../app/src/main/cpp/miuihome/runtime_profile.cpp) 和
 [`resolver_elf.cpp`](../app/src/main/cpp/miuihome/resolver_elf.cpp)。最初的离线原型保留在
@@ -8,8 +8,8 @@
 [`miuihome-resolver-samples.json`](miuihome-resolver-samples.json)。摘要用于标识样本，
 不参与定位或白名单判断。
 
-模块已移除固定 `profile_7751.h` 和桌面完整文件摘要白名单。三份样本均通过主机上的
-同一份 C++ 解析器及模拟加载检查；尚未完成真机注入和交互验证。
+模块已移除固定 `profile_7751.h` 和桌面完整文件摘要白名单。最初三份样本均通过主机上的
+同一份 C++ 解析器及模拟加载检查。9248 的更新适配与真机验证见后文。
 
 ## 可用的信息源
 
@@ -85,6 +85,44 @@
 snapshot 版本哈希均为 `5d85d85296400e9b3992193deed317c9`；这说明 snapshot
 格式版本一致，不能据此推断业务 CID 或全部运行时 ABI 相同。
 
+## 9248 系统更新适配
+
+OS4.0.8.0.XPBCNXM 中的桌面为 `RELEASE-8.01.02.9248-261013-11112305-R`。
+原模块成功注入，但 snapshot 格式版本变为 `8b37a6c80a5a0008a5685e39e76642e9`，
+因此在解析阶段拒绝安装整组 hook，侧边工具箱也未安装。
+
+对新版代码的检查确认本模块读取的布局未变：`allocateOneByteString` 的对象头仍为
+`0x5e05c`（CID 94），长度仍在 tagged offset `+7`；`Offset.+` 的坐标在 `+7/+15`。
+拖动结束、清理提交、指针处理和信息按钮闭包的入口寄存器及 X15 栈约定仍符合原校验。
+复核后加入这个 snapshot 版本，未知版本仍拒绝；业务字段与 CID 继续逐项解析。
+
+Rust 侧的 `ContextImpl.register_receiver.Receiver.set_pending_result` 已被链接器合并，
+虚表实际引用了 `CustomBroadcastReceiver.set_pending_result`，不能再要求原类型的
+setter 符号存在。解析器通过具名 `on_receive/get_pennding_result` 确认唯一虚表，
+再检查 setter 符号、`+32` pending 字段、clone/delete 调用和返回约定。
+Receiver、RBox、Mutex、Arc 的构造关系及 16 字节计数头检查均保留。
+
+9248 的独立反汇编复核位置与解析结果（均为 ELF RVA）：
+
+| 位置 | RVA / 布局 |
+| --- | --- |
+| `allocateOneByteString` | `0x196c1a8`，对象头写入在 `0x196c20c` |
+| `Offset.+` | `0x8d1b30` |
+| 拖动开始 / 纵向结束 / 横向结束 | `0x116cebc` / `0x116a85c` / `0x116c32c` |
+| 清理提交 / 信息按钮闭包 / 指针处理 | `0xeba580` / `0x1201d10` / `0x19cd880` |
+| `controller.task` / 菜单 State CID | `0x223` / `0x1be9` |
+| Receiver 虚表 / 合并后的 setter | `0xe586c0` / `0xb35598` |
+| Runtime 槽 / Arc 虚表 | `0xf68130` / `0xedb528` |
+
+这些地址只用于说明复核证据，不写入模块的定位规则。完整样本摘要和解析结果已加入
+`miuihome-resolver-samples.json`。回归同时覆盖 7751、8602 和 9248，
+并增加修改 pending 字段后必须拒绝的反例。未知 snapshot 的测试从样本自身读取版本，
+不再假定输入一定包含旧哈希。
+
+9248 真机已确认 native hook、侧边工具箱 hook 和配置广播就绪；侧滑展开、带动画收起、
+同一指针再次展开，以及最近任务菜单长按设置打开原生应用信息均通过。
+随后用户在 9248 真机复测，确认桌面相关功能均已恢复。
+
 单纯屏蔽地址立即数后扫描短指纹已经出现反例：旧版纵向拖动结束的 32 字节前缀，
 在新版匹配到了另一个函数，真正目标因异步上下文分配变化而未匹配。因此不宜把
 “唯一字节匹配”当作正确性的充分条件。
@@ -100,7 +138,7 @@ worker 在安装 hook 前读取文件、解压符号表并构造不可变的 `Ru
 并核对八处入口字节与五组虚表的实际重定位结果。这里的摘要只用于比较文件和内存，
 没有预设某个桌面文件的正确摘要，防止应用更新后拿新文件去修改旧映像。
 
-目前支持上文列出的 VM snapshot 格式和 arm64 compressed pointers；对象头、
+目前支持上文列出的两个 VM snapshot 格式和 arm64 compressed pointers；对象头、
 字符串、闭包入口及坐标对象的 VM/框架基本布局沿用已分析 ABI。业务字段和 CID
 单独解析，不能用 snapshot 版本代替它们。入口参数约定、接收器构造代码、Arc 的
 16 字节计数头及后续 40 字节 MutexReceiver 都须通过指令校验；接收器注册前再次
@@ -108,7 +146,7 @@ worker 在安装 hook 前读取文件、解压符号表并构造不可变的 `Ru
 不能把主机解析成功视为其他设备系统库已经兼容。
 
 后续若移除 `.gnu_debugdata`、重命名方法或改变编译结构，需要新的解析规则；
-现有证据只覆盖这三份样本。缺少信息、候选不唯一或布局校验失败时，应记录具体
+现有证据只覆盖已复核样本。缺少信息、候选不唯一或布局校验失败时，应记录具体
 原因并停用对应 native 功能，不能继续使用旧 RVA。
 
 ## 重现

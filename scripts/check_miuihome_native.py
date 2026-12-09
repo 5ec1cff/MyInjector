@@ -116,8 +116,16 @@ def negative_profile(apk, binary, directory, actual):
     rejected("损坏 XZ", "XZ", d=corrupt)
     rejected("截断 ELF", "ELF", d=dart[:64])
     abi = bytearray(dart)
-    version = b"5d85d85296400e9b3992193deed317c9"
-    abi[abi.index(version)] = ord("0")
+    # 从 snapshot 自身取得版本，未知 ABI 的拒绝检查也覆盖新版样本。
+    _, all_sections = sections(dart)
+    _, symbols = named[".dynsym"]
+    names = all_sections[symbols[6]]
+    names = dart[names[4]:names[4]+names[5]]
+    snapshot = next(value for ni, _, _, _, value, _ in struct.iter_unpack(
+        "<IBBHQQ", dart[symbols[4]:symbols[4]+symbols[5]])
+        if names[ni:names.index(0, ni)] == b"_kDartVmSnapshotData")
+    version_at = file_offset(dart, snapshot + 20)
+    abi[version_at:version_at+32] = b"0" * 32
     rejected("未知 VM ABI", "snapshot ABI", d=abi)
     entry = bytearray(dart)
     where = file_offset(entry, int(actual["targets"][3], 16)+12)
@@ -128,6 +136,11 @@ def negative_profile(apk, binary, directory, actual):
     clone = relative_relocations(rust)[address+32]
     struct.pack_into("<I", arc, file_offset(arc, clone+4), 0xd1008008)
     rejected("Arc 计数头变化", "Arc strong/weak", r=arc)
+    pending = bytearray(rust)
+    receiver = int(actual["rust"]["receiver_vtable"], 16)
+    setter = relative_relocations(rust)[receiver+32]
+    struct.pack_into("<I", pending, file_offset(pending, setter+40), 0xf9401660)
+    rejected("pending 字段变化", "pending-result ownership ABI", r=pending)
 
     # 在精简符号表中制造另一个同名函数，保留合法的代码地址和完整 XZ 校验。
     mini = bytearray(lzma.decompress(dart[debug[4]:debug[4]+debug[5]]))
@@ -158,7 +171,7 @@ def negative_profile(apk, binary, directory, actual):
             z.writestr("lib/arm64-v8a/libapp.so", dart)
             z.writestr("lib/arm64-v8a/libapp.so", dart)
     rejected("重名 native 条目", "not unique", arguments=[str(testzip)])
-    print("通过：独立 ELF 路径、缺少/损坏调试数据、未知 ABI、调用约定/Arc 布局变化、符号歧义及 ZIP 错误拒绝")
+    print("通过：独立 ELF 路径、缺少/损坏调试数据、未知 ABI、调用约定/Arc/pending 布局变化、符号歧义及 ZIP 错误拒绝")
 
 
 def module(apk):
