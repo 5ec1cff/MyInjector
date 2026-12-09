@@ -54,4 +54,5 @@ message TelegramSettings {
   reserved 44; // 已回退的 galleryGetContent，避免复用旧设置。
   optional bool restoreOldBottomBar = 45;
   optional bool lockEmojiPanel = 46;
+  optional bool literalQuoteMarkdown = 47;
 }

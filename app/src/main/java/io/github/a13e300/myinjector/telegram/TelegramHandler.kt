@@ -61,6 +61,7 @@ object TelegramHandler : DynHookManager<TelegramSettings>() {
         subHook(ProhibitChannelSwitching())
         subHook(UseSystemEmoji())
         subHook(LockEmojiPanel())
+        subHook(LiteralQuoteMarkdown())
         subHook(AntiAntiCopy())
         subHook(ShowExactLastSeenTime())
         subHook(ChannelDetailNumbers())

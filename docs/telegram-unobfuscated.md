@@ -411,3 +411,27 @@ Telegram 13.4.4 的 HTML 粘贴入口为
 新增 7 项单元测试，覆盖嵌套格式、属性保留、实体解码、跳过已有 emoji、无匹配、纯文本、选包及未闭合 HTML 标签。
 测试全部通过，debug、release 构建通过，已执行 `installDebug`，用户已在设备上验收通过。
 检查文件位于 `~/Documents/Codex/scratch/MyInjectorPriv/emoji-mapping-html/`。
+
+## 引用内不解析 Markdown
+
+在“更改默认行为”分组增加独立开关 `literalQuoteMarkdown`，默认关闭，配置编号为 47。
+启用后，原生 QuoteSpan 覆盖范围内的反引号、星号、下划线、波浪号和竖线按普通文字发送，
+保留引用和已经通过 HTML 或格式菜单添加的文字样式、链接、自定义 emoji。
+引用外沿用 Telegram 的 Markdown 解析。手动引用、分享粘贴的引用和已还原的引用草稿均适用。
+
+Hook `MediaDataController.getEntities(CharSequence[], boolean, boolean)` 的 Markdown 解析入口，
+复制带 Span 的输入，并用当前文本及链接目标中未出现的等长字符临时替换引用内的标记。
+解析结束后还原消息文字和 URL 实体的链接目标，保留 Telegram 计算的 UTF-16 范围。
+自动 URL 识别仍可识别临时文字；已有链接目标也不会被误还原。
+只处理本次调用的副本，不修改输入框或保存额外草稿信息；即使解析抛出异常或开关被关闭，也执行还原。
+
+原生解析依据为 [MediaDataController.java:7373](https://github.com/DrKLO/Telegram/blob/7606ec2c479e52973bb7f6bee76ce30dfa925370/TMessagesProj/src/main/java/org/telegram/messenger/MediaDataController.java#L7373)。
+QuoteSpan 会被 [QuoteSpan.java:683](https://github.com/DrKLO/Telegram/blob/7606ec2c479e52973bb7f6bee76ce30dfa925370/TMessagesProj/src/main/java/org/telegram/ui/Components/QuoteSpan.java#L683)
+的输入文本复制保留，发送时再转换为引用实体，因此无需在分享 HTML 中增加来源标记。
+
+官方 13.4.4、13.3.1、13.2.2、13.1.1、NaGram 12.10.3、exteraGram 13.0.3 的定位检查均通过，
+13.4.4 全量静态检查 47 项通过。新增单元测试覆盖标记保护、多引用、Unicode、位置变化及隐藏链接目标。
+8 项单元测试全部通过，debug、release 构建通过，已执行 `installDebug` 并在设备上开启本功能。
+设备最小测试复用本功能的保护代码和 Telegram 源码中的解析方法，验证完整引用、已有样式与 emoji 范围、
+引用外的代码和粗斜体转换，以及自动 URL 识别和链接还原。用户已在设备上验收，确认功能正常。
+检查文件位于 `~/Documents/Codex/scratch/MyInjectorPriv/literal-quote-markdown/`。

@@ -115,6 +115,9 @@ class TgSettingsDialog(context: Context) : SettingDialog(context) {
             "lockEmojiPanel" ->
                 settings.lockEmojiPanel = v
 
+            "literalQuoteMarkdown" ->
+                settings.literalQuoteMarkdown = v
+
             "fakeInstallPermission" ->
                 settings.fakeInstallPermission = v
 
@@ -239,6 +242,11 @@ class TgSettingsDialog(context: Context) : SettingDialog(context) {
             }
 
             group("更改默认行为") {
+                toggle(
+                    "引用内不解析 Markdown",
+                    "literalQuoteMarkdown",
+                    "引用内的反引号、星号等标记保持原样，保留已有引用和文字格式；引用外照常解析"
+                )
                 toggle(
                     "恢复旧版底栏布局",
                     "restoreOldBottomBar",
@@ -522,6 +530,9 @@ class TgSettingsDialog(context: Context) : SettingDialog(context) {
 
             "lockEmojiPanel" -> (setting as ToggleSetting).isChecked =
                 TelegramHandler.settings.lockEmojiPanel
+
+            "literalQuoteMarkdown" -> (setting as ToggleSetting).isChecked =
+                TelegramHandler.settings.literalQuoteMarkdown
 
             "fakeInstallPermission" -> (setting as ToggleSetting).isChecked =
                 TelegramHandler.settings.fakeInstallPermission

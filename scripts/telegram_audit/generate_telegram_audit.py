@@ -75,6 +75,7 @@ out.append(function(source('FixAccessibilityNodeClassName'), 'findAccessibilityN
 out.append(function(source('RestoreOldBottomBar'), 'findRestoreOldBottomBar'))
 out.append(function(source('RestoreOldBottomBar'), 'needsRestoreOldBottomBar'))
 out.append(function(source('LockEmojiPanel'), 'findLockEmojiPanel'))
+out.append(function(source('LiteralQuoteMarkdown'), 'findLiteralQuoteMarkdown'))
 
 classes = ['Settings', 'ContactPermission', 'AutoCheckDeleteMessageOption', 'MutualContact', 'DisableVoiceOrCameraButton', 'DefaultSearchTab', 'HidePhoneNumber', 'AutoUncheckSharePhoneNumber', 'AlwaysShowStorySaveIcon', 'ShowMsgId', 'ProhibitChannelSwitching', 'FixHasAppToOpen', 'LongClickMention', 'AntiAntiCopy', 'AvatarPagerScrollToCurrent', 'OpenTgUserLink']
 helpers = {
@@ -169,6 +170,7 @@ for name, call in [
     ('AddSubItemChannel', 'findProfileMenu(bridge)'),
     ('RestoreOldBottomBar', 'findRestoreOldBottomBar(bridge)'),
     ('LockEmojiPanel', 'findLockEmojiPanel(bridge)'),
+    ('LiteralQuoteMarkdown', 'findLiteralQuoteMarkdown(bridge)'),
     ('AddInfoContainer', 'findInfoContainer(bridge, findProfileMenu(bridge).getValue("menu")).also { auditAddInfoContainerApis(bridge) }'),
     ('Anchored search state', 'findSearchState(bridge, bridge.getMethodData(findCopyPrivateChatLink(bridge).getValue("createMenu"))!!.className)'),
     ('HistoricalNewsOption', 'findHistoricalNews(bridge, bridge.getMethodData(findCopyPrivateChatLink(bridge).getValue("createMenu"))!!.className).also { auditHistoricalNewsApis(bridge) }'),
