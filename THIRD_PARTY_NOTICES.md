@@ -13,6 +13,10 @@
 其 Maven 元数据声明为 [MIT License](https://github.com/composablehorizons/composeicons/blob/main/LICENSE)。
 相关版本固定在 `gradle/libs.versions.toml`。界面仅参考 mpvRx 的设计风格，未复制其实现代码。
 
+Telegram 自定义 emoji 映射通过 [jsoup](https://jsoup.org/) 1.24.1 解析剪贴板 HTML 的文本节点和源码位置。
+按源码位置替换匹配文字，保留原有标签和属性。jsoup 采用 MIT 许可证，许可证原文保存在
+`app/src/main/assets/licenses/LICENSE.jsoup`，随 APK 打包。
+
 `app/src/main/cpp/miuihome/` 下的 HYOS native 后端文件：
 
 - `lsposed_hook_backend.cpp`

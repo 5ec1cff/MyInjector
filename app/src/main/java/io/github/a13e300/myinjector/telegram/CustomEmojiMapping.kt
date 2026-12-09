@@ -12,6 +12,9 @@ import io.github.a13e300.myinjector.arch.hookAllAfter
 import io.github.a13e300.myinjector.logE
 import org.json.JSONArray
 import org.json.JSONObject
+import org.jsoup.nodes.Entities
+import org.jsoup.nodes.TextNode
+import org.jsoup.parser.Parser
 import java.io.File
 
 // 支持导入和使用自定义 emoji 文本映射
@@ -157,62 +160,88 @@ object CustomEmojiMapping : MyDynHook("customEmojiMapping") {
         ClipboardManager::class.java.hookAllAfter("getPrimaryClip", cond = ::isEnabled) { param ->
             // logD("afterHookedMethod: getPrimaryClip")
             val result = param.result as? ClipData ?: return@hookAllAfter
+            if (result.itemCount == 0) return@hookAllAfter
             val item = result.getItemAt(0)
-            val origText = item.text
-            val newText = StringBuilder()
-            val prefKeys = mutableListOf<String>()
-            var pos = 0
-            if (origText.startsWith("!!use:")) {
-                val end = origText.indexOfFirst { it == ' ' || it == '\n' }
-                if (end != -1) {
-                    prefKeys.addAll(origText.substring(6, end).split(","))
-                    pos = end + 1
-                }
-            }
-            // logD("afterHookedMethod: $origText")
-            val mp = emotionMap
-            if (mp.map.isEmpty()) return@hookAllAfter
-            while (true) {
-                val r = mp.regex.find(origText, pos) ?: break
-                val kw = r.value
-                val replacement = mp.map[kw]?.let {
-                    val id: String
-                    val text: String
-                    when (it) {
-                        is SingleEmoji -> {
-                            id = it.id
-                            text = it.text
-                        }
+            val converted = convertClipboardText(item.text, item.htmlText, emotionMap) ?: return@hookAllAfter
+            param.result = ClipData.newHtmlText("", converted.text, converted.html)
+        }
+    }
 
-                        is MultiEmoji -> {
-                            var item: MultiEmojiItem? = null
-                            for (k in prefKeys) {
-                                item = it.list.find { item -> item.key == k }
-                            }
-                            if (item == null) {
-                                item = it.list.first()
-                            }
-                            id = item.id
-                            text = item.text
-                        }
-                    }
-                    "<animated-emoji data-document-id=\"${id}\">&#${text.firstUnicodeChar()};</animated-emoji>"
-                } ?: kw.toHtml()
-                newText.append(origText.substring(pos until r.range.first).toHtml())
-                newText.append(replacement)
-                pos = r.range.last + 1
-                // logD("afterHookedMethod: replaced=$newText")
-            }
-            if (pos != 0) {
-                if (pos < origText.length) newText.append(origText.substring(pos).toHtml())
-                // logD("replace: $newText")
-                param.result = ClipData.newHtmlText(
-                    "",
-                    newText,
-                    newText.toString()
-                )
+    internal data class ClipboardText(val text: String, val html: String)
+
+    internal fun convertClipboardText(text: CharSequence?, html: String?, mp: EmotionMap): ClipboardText? {
+        if (mp.map.isEmpty()) return null
+        val original = text?.toString().orEmpty()
+        val prefKeys = mutableListOf<String>()
+        var prefix = ""
+        if (original.startsWith("!!use:")) {
+            val end = original.indexOfFirst { it == ' ' || it == '\n' }
+            if (end != -1) {
+                prefKeys.addAll(original.substring(6, end).split(","))
+                prefix = original.substring(0, end)
             }
         }
+        fun replacement(keyword: String): SingleEmoji? = when (val emoji = mp.map[keyword]) {
+            is SingleEmoji -> emoji
+            is MultiEmoji -> {
+                var item: MultiEmojiItem? = null
+                for (key in prefKeys) item = emoji.list.find { it.key == key }
+                val selected = item ?: emoji.list.first()
+                SingleEmoji(selected.id, selected.text)
+            }
+            null -> null
+        }
+        fun replaceText(value: String, start: Int = 0, escape: (String) -> String): ClipboardText? {
+            val plain = StringBuilder()
+            val rich = StringBuilder()
+            var pos = start
+            var changed = start != 0
+            for (match in mp.regex.findAll(value, start)) {
+                val emoji = replacement(match.value) ?: continue
+                plain.append(value.substring(pos, match.range.first)).append(emoji.text)
+                rich.append(escape(value.substring(pos, match.range.first)))
+                    .append("<animated-emoji data-document-id=\"${emoji.id}\">&#${emoji.text.firstUnicodeChar()};</animated-emoji>")
+                pos = match.range.last + 1
+                changed = true
+            }
+            if (!changed) return null
+            plain.append(value.substring(pos))
+            rich.append(escape(value.substring(pos)))
+            return ClipboardText(plain.toString(), rich.toString())
+        }
+        val plainStart = if (prefix.isEmpty()) 0 else prefix.length + 1
+        if (html.isNullOrEmpty()) return replaceText(original, plainStart, String::toHtml)
+
+        val document = Parser.htmlParser().setTrackPosition(true).parseInput(html, "")
+        val nodes = mutableListOf<TextNode>()
+        val ignoredTags = setOf("animated-emoji", "head", "script", "style")
+        document.forEachNode { node ->
+            if (node is TextNode && generateSequence(node.parent()) { it.parent() }.none {
+                    it.normalName() in ignoredTags
+                }) nodes += node
+        }
+        val first = nodes.firstOrNull { !it.wholeText.isBlank() }
+        // Edit the original source ranges so tags, attributes and whitespace
+        // outside the changed text nodes keep their original form.
+        val converted = StringBuilder(html)
+        var changed = false
+        for (node in nodes.sortedByDescending { it.sourceRange().startPos() }) {
+            val range = node.sourceRange()
+            if (!range.isTracked) continue
+            val value = node.wholeText
+            var start = 0
+            if (node === first && prefix.isNotEmpty() && value.startsWith(prefix)) {
+                start = prefix.length
+                if (value.getOrNull(start) == ' ' || value.getOrNull(start) == '\n') start++
+            }
+            val replaced = replaceText(value, start, Entities::escape) ?: continue
+            converted.replace(range.startPos(), range.endPos(), replaced.html)
+            changed = true
+        }
+        if (!changed) return null
+        val plain = if (text != null) replaceText(original, plainStart, String::toHtml)?.text ?: original
+            else Parser.parse(converted.toString(), "").body().wholeText()
+        return ClipboardText(plain, converted.toString())
     }
 
     private const val IMPORT_EMOJI_REQUEST_CODE = 114514

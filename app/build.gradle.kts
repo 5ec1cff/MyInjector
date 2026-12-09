@@ -198,6 +198,7 @@ dependencies {
     // transitive dependency of dexkit
     implementation("com.google.flatbuffers:flatbuffers-java:23.5.26")
     implementation(libs.androidx.annotation)
+    implementation(libs.jsoup)
     compileOnly(project(":hidden-api"))
     implementation(libs.protobuf.kotlin)
     implementation(libs.protobuf.java)

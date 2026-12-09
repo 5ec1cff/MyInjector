@@ -393,3 +393,21 @@ emoji 插入沿用原生委托按当前光标位置插入的逻辑，见
 设备上已开启本功能并冷启动 Telegram，初始化日志无 Hook 错误，其他设置保持原值。
 分析和检查文件位于 `~/Documents/Codex/scratch/MyInjectorPriv/emoji-panel-lock/`。
 用户已在设备上验收，确认功能有效。
+
+## 自定义 emoji 映射与剪贴板 HTML
+
+读取剪贴板时优先处理已有 HTML。使用 jsoup 的文本节点和源码位置，
+将节点内命中的映射文字替换为 Telegram 的 `animated-emoji` 标签。
+HTML 实体解码后参与匹配，外围标签、属性和注释保留原文，避免丢失粗体、链接等格式。
+已有 `animated-emoji`、`head`、`script` 和 `style` 内的文字不参与替换，也不跨标签拼接关键字。
+没有匹配时直接保留原剪贴板内容，纯文本输入和 `!!use:` 选包沿用原有规则。
+生成的剪贴板纯文本备选内容使用实际文字和 emoji，修复旧逻辑将 HTML 标记同时放入纯文本的问题。
+
+Telegram 13.4.4 的 HTML 粘贴入口为
+[ChatActivityEnterView.java:15408](https://github.com/DrKLO/Telegram/blob/7606ec2c479e52973bb7f6bee76ce30dfa925370/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatActivityEnterView.java#L15408)，
+它将 `ClipData.Item.htmlText` 交给 `RichHtml.parse` 生成文本样式和自定义 emoji。
+本次处理仍通过现有的剪贴板 Hook 接入，无需增加反混淆规则。
+
+新增 7 项单元测试，覆盖嵌套格式、属性保留、实体解码、跳过已有 emoji、无匹配、纯文本、选包及未闭合 HTML 标签。
+测试全部通过，debug、release 构建通过，已执行 `installDebug`，用户已在设备上验收通过。
+检查文件位于 `~/Documents/Codex/scratch/MyInjectorPriv/emoji-mapping-html/`。
