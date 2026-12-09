@@ -365,3 +365,31 @@ debug、release 构建通过。本轮七项失败功能均已逐项修复，具�
 缺少这些资源的旧版显示“当前版本无需该功能”，开关置灰并显示为关闭，实际不安装 Hook。
 即使设置文件中保留开启状态也不会生效；保留配置以便以后升级后使用。
 13.3.1、13.2.2、13.1.1、NaGram 12.10.3、exteraGram 13.0.3 均跳过定位且不报错，13.4.4 仍正常定位。
+
+## 锁定 emoji 面板
+
+在“Emoji 和 Sticker”分组增加 `lockEmojiPanel` 开关，默认关闭，配置编号为 46。
+开启后，聊天表情面板左下角显示开锁按钮，点击后变为闭锁图标。
+锁定时可以点击、长按输入框并移动光标，继续在不同位置插入 emoji。
+面板关闭、从窗口移除或主动切回键盘时解锁，每次打开均不锁定；锁定状态只存在于当前面板实例。
+
+源码基于 Telegram 13.4.4：
+[ChatActivityEnterView.java:8010](https://github.com/DrKLO/Telegram/blob/7606ec2c479e52973bb7f6bee76ce30dfa925370/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatActivityEnterView.java#L8010)
+在输入框按下时检查 `isPopupShowing`，收起面板并打开键盘。
+锁定期间，只在该输入框触摸方法执行时让这个检查返回 false，使触摸进入正常文本选择逻辑。
+同时保存并关闭 `showSoftInputOnFocus`，解锁时恢复原值。
+emoji 插入沿用原生委托按当前光标位置插入的逻辑，见
+[ChatActivityEnterView.java:16654](https://github.com/DrKLO/Telegram/blob/7606ec2c479e52973bb7f6bee76ce30dfa925370/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatActivityEnterView.java#L16654)。
+
+按钮复用原生默认隐藏的左下角搜索控件，其位置、主题更新和玻璃背景沿用 Telegram，
+图标使用模块内的 24dp 开锁／闭锁矢量图，按压动画复制右下角退格按钮。
+对应源码为 [EmojiView.java:2628](https://github.com/DrKLO/Telegram/blob/7606ec2c479e52973bb7f6bee76ce30dfa925370/TMessagesProj/src/main/java/org/telegram/ui/Components/EmojiView.java#L2628)、
+[EmojiView.java:2769](https://github.com/DrKLO/Telegram/blob/7606ec2c479e52973bb7f6bee76ce30dfa925370/TMessagesProj/src/main/java/org/telegram/ui/Components/EmojiView.java#L2769)
+及 [EmojiView.java:10260](https://github.com/DrKLO/Telegram/blob/7606ec2c479e52973bb7f6bee76ce30dfa925370/TMessagesProj/src/main/java/org/telegram/ui/Components/EmojiView.java#L10260)。
+反混淆检查搜索控件初始为隐藏，并从输入框继承关系定位触摸方法，兼容 R8 收窄字段类型的版本。
+
+官方 13.4.4、13.3.1、13.2.2、13.1.1、NaGram 12.10.3、exteraGram 13.0.3 的静态定位均通过。
+13.4.4 全量静态检查 46 项通过，debug、release 构建通过，已执行 `installDebug`。
+设备上已开启本功能并冷启动 Telegram，初始化日志无 Hook 错误，其他设置保持原值。
+分析和检查文件位于 `~/Documents/Codex/scratch/MyInjectorPriv/emoji-panel-lock/`。
+用户已在设备上验收，确认功能有效。

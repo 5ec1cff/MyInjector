@@ -112,6 +112,9 @@ class TgSettingsDialog(context: Context) : SettingDialog(context) {
             "useSystemEmoji" ->
                 settings.useSystemEmoji = v
 
+            "lockEmojiPanel" ->
+                settings.lockEmojiPanel = v
+
             "fakeInstallPermission" ->
                 settings.fakeInstallPermission = v
 
@@ -329,6 +332,11 @@ class TgSettingsDialog(context: Context) : SettingDialog(context) {
                     "使用系统 emoji",
                     "useSystemEmoji",
                 )
+                toggle(
+                    "锁定 emoji 面板",
+                    "lockEmojiPanel",
+                    "在表情面板左下角增加锁定按钮；锁定后点击输入框可移动光标而不弹出键盘，关闭面板后自动解锁"
+                )
             }
 
             group("链接优化") {
@@ -511,6 +519,9 @@ class TgSettingsDialog(context: Context) : SettingDialog(context) {
 
             "useSystemEmoji" -> (setting as ToggleSetting).isChecked =
                 TelegramHandler.settings.useSystemEmoji
+
+            "lockEmojiPanel" -> (setting as ToggleSetting).isChecked =
+                TelegramHandler.settings.lockEmojiPanel
 
             "fakeInstallPermission" -> (setting as ToggleSetting).isChecked =
                 TelegramHandler.settings.fakeInstallPermission
