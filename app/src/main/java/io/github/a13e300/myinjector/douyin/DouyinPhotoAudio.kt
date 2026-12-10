@@ -20,7 +20,7 @@ import org.luckypray.dexkit.wrap.DexMethod
 internal data class DouyinAudioSource(val postId: String, val title: String?,
                                       val author: String?, val urls: List<String>)
 
-/** 图文长按菜单中，在保存图片行下面添加保存配乐入口。 */
+/** 图文长按菜单中，在保存图片行下面添加配乐入口。 */
 internal object DouyinPhotoAudio {
     private val main = Handler(Looper.getMainLooper())
 
@@ -49,6 +49,12 @@ internal object DouyinPhotoAudio {
         val musicTitle = music.type.getDeclaredField("musicName").apply { isAccessible = true }
         val musicAuthor = music.type.getDeclaredField("authorName").apply { isAccessible = true }
         val urls = playUrl.type.getDeclaredField("urlList").apply { isAccessible = true }
+        val musicId = music.type.getDeclaredField("mid").apply { isAccessible = true }
+        val ownerId = music.type.getDeclaredField("ownerId").apply { isAccessible = true }
+        val ownerSecUid = music.type.getDeclaredField("secUid").apply { isAccessible = true }
+        val ownerName = music.type.getDeclaredField("ownerNickName").apply { isAccessible = true }
+        val buildRoute = loader.findClass("com.bytedance.router.SmartRouter")
+            .getMethod("buildRoute", Context::class.java, String::class.java)
 
         fun source(post: Any): DouyinAudioSource? {
             if (post.call("isLive") == true ||
@@ -76,42 +82,77 @@ internal object DouyinPhotoAudio {
                     val post = getPost.invoke(param.thisObject) ?: return@runCatching
                     val audio = source(post) ?: return@runCatching
                     val album = param.result as? View ?: return@runCatching
-                    val row = newItem.invoke(null, album.context, getParams.invoke(param.thisObject)) as View
-                    val title = row.call("getTitleTextView") as TextView
-                    title.text = "保存音频"
-                    row.contentDescription = title.text
-                    val icon = requireNotNull(album.context.getDrawable(android.R.drawable.ic_media_play))
-                        .mutate().apply { setTint(title.currentTextColor) }
-                    row.javaClass.declaredMethods.single {
-                        it.returnType == Void.TYPE &&
-                            it.parameterTypes.contentEquals(arrayOf(Drawable::class.java, Boolean::class.javaPrimitiveType))
-                    }.apply { isAccessible = true }.invoke(row, icon, false)
-                    row.setOnClickListener {
-                        if (!enabled()) return@setOnClickListener
-                        runCatching {
-                            val activity = album.context.findBaseActivityOrNull() ?: return@runCatching
-                            if (DouyinAudioSave.save(activity, audio, reportError)) {
-                                dismiss.invoke(param.thisObject)
-                            }
-                        }.onFailure(reportError)
+                    fun menuItem(text: String, iconRes: Int, action: () -> Unit): View {
+                        val row = newItem.invoke(null, album.context, getParams.invoke(param.thisObject)) as View
+                        val title = row.call("getTitleTextView") as TextView
+                        title.text = text
+                        row.contentDescription = text
+                        val icon = requireNotNull(album.context.getDrawable(iconRes))
+                            .mutate().apply { setTint(title.currentTextColor) }
+                        row.javaClass.declaredMethods.single {
+                            it.returnType == Void.TYPE &&
+                                it.parameterTypes.contentEquals(arrayOf(Drawable::class.java, Boolean::class.javaPrimitiveType))
+                        }.apply { isAccessible = true }.invoke(row, icon, false)
+                        row.setOnClickListener {
+                            if (enabled()) runCatching(action).onFailure(reportError)
+                        }
+                        return row
+                    }
+                    fun openPage(url: String, params: Map<String, String> = emptyMap()) {
+                        val activity = album.context.findBaseActivityOrNull() ?: return
+                        val route = requireNotNull(buildRoute.invoke(null, activity, url))
+                        params.forEach { (key, value) -> route.call("withParam", key, value) }
+                        dismiss.invoke(param.thisObject)
+                        route.call("open")
+                    }
+                    val rows = mutableListOf(menuItem("保存音频", android.R.drawable.ic_media_play) {
+                        val activity = album.context.findBaseActivityOrNull()
+                        if (activity != null && DouyinAudioSave.save(activity, audio, reportError)) {
+                            dismiss.invoke(param.thisObject)
+                        }
+                    })
+                    val data = requireNotNull(music.get(post))
+                    val id = (musicId.get(data) as? String)?.takeIf { it.isNotBlank() && it != "0" }
+                    if (id != null) {
+                        val title = audio.title?.takeIf { it.isNotBlank() } ?: "未命名音乐"
+                        rows += menuItem("查看音乐详情：$title", android.R.drawable.ic_menu_info_details) {
+                            openPage(Uri.parse("aweme://music/detail").buildUpon().appendPath(id).build().toString())
+                        }
+                    }
+                    val uid = (ownerId.get(data) as? String)?.takeIf { it.isNotBlank() && it != "0" }
+                    val secUid = (ownerSecUid.get(data) as? String)?.takeIf { it.isNotBlank() }
+                    if (uid != null || secUid != null) {
+                        // 歌手署名不一定是所属账号的昵称，主页入口只使用账号信息。
+                        val nickname = (ownerName.get(data) as? String)?.takeIf { it.isNotBlank() }
+                            ?: uid ?: "未知昵称"
+                        rows += menuItem("查看音频账号：$nickname", android.R.drawable.ic_menu_myplaces) {
+                            openPage("aweme://user/profile/", buildMap {
+                                if (uid != null) put("id", uid)
+                                if (secUid != null) put("sec_user_id", secUid)
+                            })
+                        }
                     }
                     fun insert() {
                         album.post {
-                            if (!enabled() || !album.isAttachedToWindow || row.parent != null) return@post
+                            if (!enabled() || !album.isAttachedToWindow) return@post
                             runCatching {
                                 val parent = album.parent as LinearLayout
                                 check(parent.orientation == LinearLayout.VERTICAL) { "图文保存菜单不是纵向布局" }
-                                parent.addView(row, parent.indexOfChild(album) + 1,
-                                    LinearLayout.LayoutParams(album.layoutParams as LinearLayout.LayoutParams))
+                                rows.forEachIndexed { index, row ->
+                                    if (row.parent == null) parent.addView(row, parent.indexOfChild(album) + index + 1,
+                                        LinearLayout.LayoutParams(album.layoutParams as LinearLayout.LayoutParams))
+                                }
                             }.onFailure(reportError)
                         }
                     }
                     album.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
                         override fun onViewAttachedToWindow(view: View) = insert()
                         override fun onViewDetachedFromWindow(view: View) {
-                            // 等父布局结束移除遍历，再清理相邻的音频行。
+                            // 等父布局结束移除遍历，再清理相邻的配乐行。
                             main.post {
-                                if (!album.isAttachedToWindow) (row.parent as? ViewGroup)?.removeView(row)
+                                if (!album.isAttachedToWindow) rows.forEach { row ->
+                                    (row.parent as? ViewGroup)?.removeView(row)
+                                }
                             }
                         }
                     })

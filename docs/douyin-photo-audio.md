@@ -4,11 +4,17 @@
 
 ## 菜单入口
 
-在图文页面中央长按菜单的「保存到相册」下方插入「保存音频」。仅对图片／多图作品且 `Aweme.music.playUrl.urlList` 中存在 HTTP(S) 地址时显示。视频和直播不增加入口，菜单原本没有保存行时也不主动增加一组菜单。
+在图文页面中央长按菜单的「保存到相册」下方依次插入「保存音频」「查看音乐详情：音乐名」「查看音频账号：账号昵称」。仅对图片／多图作品且 `Aweme.music.playUrl.urlList` 中存在 HTTP(S) 地址时显示。音乐 ID 或账号标识缺失时隐藏对应跳转入口。视频和直播不增加入口，菜单原本没有保存行时也不主动增加一组菜单。
 
-`LppDownloadModule` 和 `LPPSaveVideoModule` 创建保存行后，给原视图注册挂载监听，在原生菜单完成挂载后将音频行插到同一纵向布局的下一项。音频行通过原生 `LongPressPanelCommonItemView` 工厂创建，沿用当前菜单样式；保存到相册的原视图、模块及 presenter 保持原样，避免改变原生类型判断。原行移除时一并移除音频行，不留下孤立入口。
+`LppDownloadModule` 和 `LPPSaveVideoModule` 创建保存行后，给原视图注册挂载监听，在原生菜单完成挂载后将配乐相关行插到同一纵向布局的下一项。新增行通过原生 `LongPressPanelCommonItemView` 工厂创建，沿用当前菜单样式；保存到相册的原视图、模块及 presenter 保持原样，避免改变原生类型判断。原行移除时一并移除新增行，不留下孤立入口。
 
 工厂从原生模块创建方法的调用关系定位，关闭菜单的方法通过 `LongPressPanelAbsModule` 内更新 `LiveData` 的调用定位，不固定混淆方法名。41.4.0 分别对应 `X.11xj.LIZIZ(Context, LongPressPanelParams)` 和 `LongPressPanelAbsModule.LJIIZILJ()`。菜单分组布局 `r/xcu.xml` 是纵向 `LPPRoundedLinearLayout`。
+
+## 音乐与账号页面
+
+点击查看入口后先关闭长按菜单，再用抖音 `SmartRouter.buildRoute(Context, String)` 打开原生页面，不调用分享接口或生成短链接。音乐详情使用 `Music.mid` 构造 `aweme://music/detail/音乐ID`；账号主页使用 `aweme://user/profile/`，将 `Music.ownerId` 和 `Music.secUid` 分别作为 `id`、`sec_user_id` 参数。这些路由与参数已在 41.4.0 的 `X.0gRZ.LIZ`、`X.0xxF.LJ`、`X.0xmn.LIZIZ` 中核对，音乐详情数据中的 ID 来自 `Music.mid`（`X.0xx7.LIZLLL`）。
+
+音乐按钮显示 `musicName`，缺失时显示「未命名音乐」。账号按钮显示 `ownerNickName`，缺失时显示账号 ID，仅有 `secUid` 时显示「未知昵称」。不使用 `authorName` 代替账号昵称，因为配乐的歌手署名不一定对应所属账号。新增入口与保存音频共用「保存图文音频」开关及 Hook 错误汇报。
 
 ## 音频资源与保存
 
