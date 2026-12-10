@@ -27,13 +27,15 @@ internal object DouyinForceSave {
             val action = creator.create("action") { locateDouyinDownloadAction(it) }
             val download = creator.create("download") { locateDouyinRealDownload(it, action.className) }
             val status = creator.create("status") { locateDouyinDownloadStatusResult(it) }
+            val own = creator.create("own") { locateDouyinOwnPost(it) }
             creator.persist()
-            listOf(permission, action, download, status)
+            listOf(permission, action, download, status, own)
         }
         val permission = DexMethod(info[0].descriptor).getMethodInstance(loader)
         val execute = DexMethod(info[1].descriptor).getMethodInstance(loader)
         val download = DexMethod(info[2].descriptor).getMethodInstance(loader)
         val statusResult = DexMethod(info[3].descriptor).getMethodInstance(loader)
+        val own = DexMethod(info[4].descriptor).getMethodInstance(loader)
         val resultClass = permission.returnType
         val state = resultClass.declaredFields.single { it.type.isEnum }.apply { isAccessible = true }
         val normal = requireNotNull(state.type.enumConstants).single { (it as Enum<*>).name == "NORMAL" }
@@ -74,6 +76,16 @@ internal object DouyinForceSave {
             }.onFailure(reportError)
         }
 
+        fun canSave(post: Any): Boolean {
+            if (post.call("isLive") == true) return false
+            return (id.get(post) as? String)?.isNotEmpty() == true &&
+                (post.call("isImage") == true || post.call("isMultiImage") == true ||
+                    post.call("getVideo") != null)
+        }
+
+        val checkVisibility = DouyinSaveMenu.install(loader, module, ::canSave,
+            { post -> own.invoke(null, post) == true }, enabled, reportError)
+
         fun leave(): Scope? {
             val stack = scopes.get() ?: return null
             val scope = stack.removeLast()
@@ -96,10 +108,13 @@ internal object DouyinForceSave {
         }
 
         createView.hook(before = { param ->
+            runCatching {
+                if (enabled()) checkVisibility(param.thisObject)
+            }.onFailure(reportError)
             enter(param.thisObject)
         }, after = { param ->
             val scope = leave() ?: return@hook
-            if (!scope.wasBlocked) return@hook
+            if (scope.awemeId == null || (!scope.wasBlocked && !DouyinSaveMenu.wasForced(param.thisObject))) return@hook
             val view = param.result as? View ?: return@hook
             runCatching {
                 val title = view.call("getTitleTextView") as TextView

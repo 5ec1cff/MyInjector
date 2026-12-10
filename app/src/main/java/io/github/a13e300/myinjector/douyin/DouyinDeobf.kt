@@ -77,6 +77,18 @@ internal fun locateDouyinDownloadPermission(bridge: DexKitBridge): ObfsInfo = br
     }
 }.single().toObfsInfo()
 
+internal fun locateDouyinOwnPost(bridge: DexKitBridge): ObfsInfo = bridge.findMethod {
+    matcher {
+        declaredClass("com.ss.android.ugc.aweme.feed.long_press_panel.modules.business.homepage.LppDownloadModule")
+        paramTypes("com.ss.android.ugc.aweme.feed.long_press_panel.model.LongPressPanelParams")
+        returnType("int")
+    }
+}.single().invokes.single {
+    it.className == "com.ss.android.ugc.aweme.feed.utils.AwemeUtils" &&
+        it.paramTypeNames == listOf("com.ss.android.ugc.aweme.feed.model.Aweme") &&
+        it.returnTypeName == "boolean"
+}.toObfsInfo()
+
 internal fun locateDouyinDownloadAction(bridge: DexKitBridge): ObfsInfo = bridge.findMethod {
     matcher {
         name("execute")
