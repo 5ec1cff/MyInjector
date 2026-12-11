@@ -522,20 +522,17 @@ class DisableProfileAvatarBlur : MyDynHook("disableProfileAvatarBlur") {
      * 方案二：Exteragram 专用 draw hook。
      */
     private fun hookExteragramBlurDraw() {
+        fun blurChild(view: Any, key: String): Any? {
+            val field = memberFields[key] ?: return null
+            // ProfileActivity's music view is handled by its own draw hook.
+            return if (field.declaringClass.isInstance(view)) field.get(view) else null
+        }
         memberMethods.getValue("blurDraw").hookBefore(cond = ::isEnabled) { param ->
             val blurView = param.thisObject
 
-            val actionsView = runCatching {
-                read(blurView, "blurActionsView")
-            }.getOrNull()
-
-            val musicView = runCatching {
-                read(blurView, "blurMusicView")
-            }.getOrNull()
-
-            val suggestionView = runCatching {
-                read(blurView, "blurSuggestionView")
-            }.getOrNull()
+            val actionsView = blurChild(blurView, "blurActionsView")
+            val musicView = blurChild(blurView, "blurMusicView")
+            val suggestionView = blurChild(blurView, "blurSuggestionView")
 
             applyActionsStyleByState(actionsView)
 

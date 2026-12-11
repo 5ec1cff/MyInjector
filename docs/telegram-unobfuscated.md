@@ -456,3 +456,22 @@ QuoteSpan 会被 [QuoteSpan.java:683](https://github.com/DrKLO/Telegram/blob/760
 debug、release 构建通过。`installDebug` 的 ADB 上传卡住，改经 shell 上传 APK 并校验 SHA-256 后，
 通过 `pm install -r` 完成更新。用户已在设备上验收，确认目前无异常。
 冷启动 Telegram 后，初始化日志无 Hook 错误及崩溃。
+
+## 2026-12-05 第三方构建适配
+
+用户提供的 exteraGram 和 AyuGram 均为 13.4.4（74075）。CI release mapping 的 ID 与导出错误日志一致，
+两份 APK 均可复现头像模糊和自定义地图位置的定位失败。
+
+未混淆版 `LocationActivity` 同时保留 `positionMarker(Location)` 和 `lambda$startLocationUpdates$41(Location)`。
+原来的单参数签名查询匹配两者，现优先按 `positionMarker` 的完整名称和参数定位，混淆版沿用已有规则。
+
+新版 `ProfileGalleryBlurView` 不再包含 `actionsView` 和 `musicView`，`ProfileMusicView.drawingBlur(boolean)` 也已删除。
+具名定位将模糊视图中的 actions 字段和旧 drawingBlur 方法视为可选，音乐视图从 ProfileActivity 获取，
+继续使用已有的音乐卡片 onDraw、背景画笔和展开进度定位。
+exteraGram 的模糊绘制回调仅在字段所属类型匹配时读取字段，避免对模糊视图读取属于 ProfileActivity 的音乐字段。
+新结构的音乐背景仍由音乐视图自身的绘制 Hook 处理，actions 样式沿用现有的资料页绘制处理。
+
+两个新 APK 及官方 13.4.6、13.4.4、13.3.1、13.2.2、13.1.1、NaGram 12.10.3、旧 exteraGram 13.0.3，
+共 9 个 APK 的两项检查全部通过。debug、release 构建通过，用户已验收并确认修复无异常。
+调试版已校验并安装，按用户要求未主动重启 Telegram。
+分析、还原调用栈和检查结果位于 `~/Documents/Codex/scratch/MyInjectorPriv/telegram-third-party-20261205/`。

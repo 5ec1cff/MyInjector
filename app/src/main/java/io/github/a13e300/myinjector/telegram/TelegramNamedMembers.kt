@@ -31,8 +31,11 @@ internal fun namedProfileBlur(bridge: DexKitBridge): Map<String, String>? {
         field("topProfileActivity", top, "this\$0")
         field("overlaysProfileActivity", overlays, "this\$0")
         for (key in listOf("bottomOverlayRect", "bottomOverlayGradient")) field(key, overlays)
-        field("blurActionsView", blur, "actionsView")
-        field("blurMusicView", blur, "musicView")
+        val blurFields = bridge.getClassData(blur)!!.fields
+        // New builds keep these views in ProfileActivity instead of the blur view.
+        members["blurActionsView"] = blurFields.singleOrNull { it.name == "actionsView" }?.descriptor.orEmpty()
+        members["blurMusicView"] = (blurFields.singleOrNull { it.name == "musicView" }
+            ?: bridge.getClassData(pa)!!.fields.single { it.name == "musicView" }).descriptor
         field("actionsPaint", actions, "paint")
         field("actionsColor", actions, "color")
         field("actionsHasColorById", actions, "hasColorById")
@@ -50,7 +53,8 @@ internal fun namedProfileBlur(bridge: DexKitBridge): Map<String, String>? {
         method("needLayout", pa, "needLayout", "boolean")
         method("fixAvatarImageInCenter", pa, "fixAvatarImageInCenter")
         method("dpf2", "org.telegram.messenger.AndroidUtilities", "dpf2", "float")
-        method("musicDrawingBlur", "org.telegram.ui.Components.ProfileMusicView", "drawingBlur", "boolean")
+        members["musicDrawingBlur"] = telegramNamedMethod(bridge,
+            "org.telegram.ui.Components.ProfileMusicView", "drawingBlur", "boolean")?.descriptor.orEmpty()
         members["blurSuggestionView"] = ""
         members["suggestionDrawingBlur"] = ""
     }.members

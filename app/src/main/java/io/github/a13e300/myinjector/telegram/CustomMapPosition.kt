@@ -35,7 +35,8 @@ class CustomMapPosition : MyDynHook("customMapPosition") {
                 addInvoke { descriptor("Landroid/location/Location;->setLatitude(D)V") }
                 addInvoke { descriptor("Landroid/location/Location;->setLongitude(D)V") }
             } }.single()
-            val position = bridge.findMethod { matcher {
+            val position = telegramNamedMethod(bridge, createView.className, "positionMarker", "android.location.Location")
+                ?: bridge.findMethod { matcher {
                 declaredClass(createView.className)
                 paramTypes("android.location.Location")
                 returnType("void")
