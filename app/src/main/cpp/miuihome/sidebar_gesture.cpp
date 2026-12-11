@@ -44,6 +44,7 @@ uint64_t generation = 0;
 uintptr_t (*originalMotion)(void *, void *) = nullptr;
 void (*originalVsync)(void *) = nullptr;
 uintptr_t (*originalEnabled)(void *) = nullptr;
+uintptr_t (*originalDelegateBack)() = nullptr;
 uintptr_t (*originalHide)(void *) = nullptr;
 uintptr_t (*originalHideAnim)(void *, int32_t) = nullptr;
 uintptr_t (*originalShow)(void *, int32_t, int32_t, int32_t, int32_t, int32_t) = nullptr;
@@ -219,6 +220,11 @@ uintptr_t enabled(void *self) {
     return result;
 }
 bool suppressStock() { return owned.load() || nowMs() < suppressUntil.load(); }
+uintptr_t delegateBack() {
+    // 原 CANCEL 仍会判断是否返回。工具箱异步展开，不能靠远端可见状态判断是否接管。
+    // 返回 true 让原手势执行 on_back_cancelled，保留原有的返回动画清理。
+    return owned.load() ? 1 : originalDelegateBack();
+}
 uintptr_t hide(void *self) { return suppressStock() ? 0 : originalHide(self); }
 uintptr_t hideAnim(void *self, int32_t animation) {
     return suppressStock() ? 0 : originalHideAnim(self, animation);
@@ -347,12 +353,13 @@ bool InstallSidebarGesture(const char *path, uintptr_t base, void *handle) {
     ResolverError error;
     if (!file.open(path, error) || !elf.init(file.bytes, error) || !debug.init(elf, error)) return false;
     uintptr_t motionAt = 0, vsyncAt = 0, enabledAt = 0, needAt = 0, actionAt = 0;
-    uintptr_t hideAt = 0, hideAnimAt = 0, canAt = 0, showAt = 0;
+    uintptr_t hideAt = 0, hideAnimAt = 0, canAt = 0, showAt = 0, delegateAt = 0;
     if (!symbol(elf, debug, {"gesture_stub_view_window", "UiWindow_MV", "on_window_motion_event"}, motionAt) ||
         !symbol(elf, debug, {"gesture_back_arrow_view", "AndroidView8on_vsync"}, vsyncAt) ||
         !symbol(elf, debug, {"sidebar_evoke_helper", "18is_sidebar_enabled"}, enabledAt) ||
         !symbol(elf, debug, {"gesture_back_arrow_view", "17need_show_sidebar"}, needAt) ||
         !symbol(elf, debug, {"side_slide_hold_config", "18read_from_settings"}, actionAt) ||
+        !symbol(elf, debug, {"gesture_input_back_helper", "28try_delegate_back_to_sidebar"}, delegateAt) ||
         !symbol(elf, debug, {"BpSidebarOverlay", "11hideSidebar"}, hideAt) ||
         !symbol(elf, debug, {"BpSidebarOverlay", "19hideSidebarWithAnim"}, hideAnimAt) ||
         !symbol(elf, debug, {"BpSidebarOverlay", "11showSidebar"}, showAt) ||
@@ -380,6 +387,7 @@ bool InstallSidebarGesture(const char *path, uintptr_t base, void *handle) {
     notifyFd = eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK);
     if (notifyFd < 0) return false;
     struct Hook { uintptr_t rva; void *replacement; void **original; } hooks[] = {
+        {delegateAt, reinterpret_cast<void *>(delegateBack), reinterpret_cast<void **>(&originalDelegateBack)},
         {enabledAt, reinterpret_cast<void *>(enabled), reinterpret_cast<void **>(&originalEnabled)},
         {motionAt, reinterpret_cast<void *>(motion), reinterpret_cast<void **>(&originalMotion)},
         {vsyncAt, reinterpret_cast<void *>(vsync), reinterpret_cast<void **>(&originalVsync)},
@@ -387,11 +395,12 @@ bool InstallSidebarGesture(const char *path, uintptr_t base, void *handle) {
         {hideAnimAt, reinterpret_cast<void *>(hideAnim), reinterpret_cast<void **>(&originalHideAnim)},
         {showAt, reinterpret_cast<void *>(show), reinterpret_cast<void **>(&originalShow)},
     };
+    constexpr unsigned hookCount = sizeof(hooks) / sizeof(hooks[0]);
     unsigned installed = 0;
-    for (; installed < 6; ++installed)
+    for (; installed < hookCount; ++installed)
         if (InstallInlineHook(reinterpret_cast<void *>(base + hooks[installed].rva),
                               hooks[installed].replacement, hooks[installed].original) != kHookSuccess) break;
-    if (installed != 6) {
+    if (installed != hookCount) {
         while (installed) RemoveInlineHook(reinterpret_cast<void *>(base + hooks[--installed].rva));
         close(notifyFd);
         notifyFd = -1;
