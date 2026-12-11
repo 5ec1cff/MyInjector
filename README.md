@@ -34,6 +34,7 @@ android
     哔哩哔哩内部
     intent 分发器打开自身都使用 new task + new document
 - 剪切板白名单（允许某些 app 后台监听剪切板）
+- 修复无障碍叠加层、普通悬浮窗保留隐藏窗口时导致深色模式切换等待两秒的问题，见[实现说明](docs/system-blast-sync.md)
 - 允许关闭 miui wakepath 功能（即跨 app 打开启动可能弹出的询问）
 - 允许移除某些 miui 锁定的 intent
 - <a id="noswipetokill"></a>（小米）划卡不杀最近任务中上锁应用或电量管控无限制应用

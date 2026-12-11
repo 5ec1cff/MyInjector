@@ -149,20 +149,20 @@ class SystemServerHandler : IHook() {
     }
 
     private fun hookFixSync() = runCatching {
-        // https://cs.android.com/android/platform/superproject/main/+/main:frameworks/base/services/core/java/com/android/server/wm/WindowState.java;l=5756;drc=4eb30271c338af7ee6abcbd2b7a9a0721db0595b
-        // some gone accessibility windows does not get synced
+        // https://android.googlesource.com/platform/frameworks/base/+/android-17.0.0_r1/services/core/java/com/android/server/wm/WindowState.java#6017
+        // Hidden non-activity windows may share a token with visible ones.
+        // They may still be visible-requested even though their client view is hidden.
+        // They cannot draw, so do not wait for them. Keep sync state in case they become visible.
         findClass("com.android.server.wm.WindowState")
-        .hookAllBefore("isSyncFinished") { param ->
-            if (!config.fixSync) return@hookAllBefore
-            if (param.thisObject.getObj(
-                    "mViewVisibility"
-                ) != View.VISIBLE
-                && param.thisObject.getObj("mActivityRecord") == null
-            ) {
-                // XposedBridge.log("no wait on " + param.thisObject);
-                param.result = true
+            .hookAllBefore("isSyncFinished") { param ->
+                if (!config.fixSync) return@hookAllBefore
+                val window = param.thisObject
+                if (window.getObjAs<Int>("mViewVisibility") != View.VISIBLE
+                    && window.getObj("mActivityRecord") == null
+                ) {
+                    param.result = true
+                }
             }
-        }
     }.onFailure {
         logE("hookFixSync: ", it)
     }

@@ -25,7 +25,7 @@ internal fun moduleSettingsSections(): List<SettingsSectionSpec> = listOf(
         SettingsItemSpec.Switch("system", "noMiuiIntent", "禁用 MIUI intent 替换", "阻止某些打开方式被 MIUI 替换为通过系统应用打开", false),
         SettingsItemSpec.Switch("system", "clipboardWhitelist", "剪切板白名单", "允许特定 app 在后台访问剪切板", false),
         SettingsItemSpec.Text("system", "clipboardWhitelistPackages", "剪切板白名单列表", "用换行分隔", null),
-        SettingsItemSpec.Switch("system", "fixSync", "修复 WMS blast sync", "可能可以解决无障碍窗口存在的情况下深色模式切换缓慢的问题", false),
+        SettingsItemSpec.Switch("system", "fixSync", "修复 WMS blast sync", "避免隐藏的悬浮窗导致深色模式切换等待同步超时", false),
         SettingsItemSpec.Switch("system", "xSpace", "MIUI 多开修复", "允许 shell 和 xmsf 打开多开用户 app", false),
         SettingsItemSpec.Switch("system", "forceNewTask", "强制 NEW_TASK", "强制某些 activity 通过 NEW_TASK 启动", false),
         SettingsItemSpec.Text("system", "forceNewTaskRules", "强制 NEW_TASK 规则", null, "一行一个规则，形如<source>:<target>[:options]，source/target可以是包名或组件名(用/分隔)，可以用*表示除了自己之外的所有包。options用逗号分割，支持的选项包含ir(ignoreResult，允许startActivityForResult也使用NEW_TASK，这会导致返回值失效)和nd(newDocument，默认使用新窗口打开)"),
