@@ -219,13 +219,21 @@ class HidePhoneNumber : MyDynHook("hidePhoneNumber") {
         }
         creator.create("ProfileActivityNumberRow") { row("NumberUnknown").toObfsInfo() }
         creator.create("ProfileActivityPhoneRow") { row("PhoneMobile").toObfsInfo() }
-        creator.create("ThemeKeySwitch2TrackChecked") {
+        val giftColor by lazy {
             val gift = code.calls.first { it.args.any { arg -> arg.isResource("msg_input_gift") } }
-            code.calls.first {
-                it.offset > gift.offset && it.method.name == "getThemedColor" &&
+            val tint = code.calls.first {
+                it.offset > gift.offset && it.method.descriptor ==
+                    "Landroid/graphics/PorterDuffColorFilter;-><init>(ILandroid/graphics/PorterDuff\$Mode;)V"
+            }
+            // The color getter is also renamed in 13.4.6. Follow the gift tint.
+            code.calls.single {
+                it.offset > gift.offset && it.offset < tint.offset &&
+                    it.method.paramTypeNames == listOf("int") && it.method.returnTypeName == "int" &&
                     it.args.singleOrNull()?.field?.typeName == "int"
-            }.args.single()!!.field!!.toObfsInfo()
+            }
         }
+        creator.create("ThemeKeySwitch2TrackChecked") { giftColor.args.single()!!.field!!.toObfsInfo() }
+        creator.create("ProfileActivityGetThemedColor") { giftColor.method.toObfsInfo() }
     }
 
     @SuppressLint("DiscouragedApi", "SetTextI18n")
@@ -292,6 +300,8 @@ class HidePhoneNumber : MyDynHook("hidePhoneNumber") {
 
         val themeClass = findClass(ThemeKeySwitch2TrackChecked.className)
         val key_switch2TrackChecked by lazy { themeClass.getObjS(ThemeKeySwitch2TrackChecked.memberName) }
+        val getThemedColor = org.luckypray.dexkit.wrap.DexMethod(table.getValue("ProfileActivityGetThemedColor").descriptor)
+            .getMethodInstance(classLoader).apply { isAccessible = true }
 
         val classProfileActivity_ListAdapter =
             findClass(ProfileActivityListAdapterOnBindViewHolder.className)
@@ -358,11 +368,7 @@ class HidePhoneNumber : MyDynHook("hidePhoneNumber") {
                     (if (show) ctx.getDrawable(R.drawable.ic_visible) else ctx.getDrawable(R.drawable.ic_invisible))!!
                 // dontApplyPeerColor simply returns the color
                 val filter = PorterDuffColorFilter(
-                    // profileActivity.call(
-                    // "dontApplyPeerColor",
-                    profileActivity.call("getThemedColor", key_switch2TrackChecked) as Int //, false
-                    // ) as Int,
-                    ,
+                    getThemedColor.invoke(profileActivity, key_switch2TrackChecked) as Int,
                     PorterDuff.Mode.MULTIPLY
                 )
                 icon.colorFilter = filter

@@ -435,3 +435,24 @@ QuoteSpan 会被 [QuoteSpan.java:683](https://github.com/DrKLO/Telegram/blob/760
 设备最小测试复用本功能的保护代码和 Telegram 源码中的解析方法，验证完整引用、已有样式与 emoji 范围、
 引用外的代码和粗斜体转换，以及自动 URL 识别和链接还原。用户已在设备上验收，确认功能正常。
 检查文件位于 `~/Documents/Codex/scratch/MyInjectorPriv/literal-quote-markdown/`。
+
+## Telegram 13.4.6 资料页适配
+
+从设备提取官方 13.4.6（74211）的 base 和两个 split APK，并保存初始化日志。
+默认隐藏电话号码失败于 `ThemeKeySwitch2TrackChecked`，资料页 ID 与 DC 共用的行适配失败于 `viewType` 定位。
+
+颜色获取方法在此版本也被改名。隐藏电话号码改为跟踪礼物图标加载到 `PorterDuffColorFilter` 构造之间的
+单参数颜色调用，取得其主题键字段，避免依赖 `getThemedColor` 方法名。
+同时缓存该调用的方法描述符，隐藏号码图标渲染时使用反射方法调用，适配实际渲染路径中的同一处改名。
+当前绑定方法为 `xo8.t(a59, int)`，颜色获取为 `ProfileActivity.i2(int)`，主题键为 `hjb.V6`。
+
+资料页适配器同时包含 `d(int)` 和 `F(int)`，两者都返回 int，分别用于行类型和颜色获取。
+原规则只检查签名，因而无法唯一定位。现在要求候选方法读取 ProfileActivity 的 int 行字段，
+当前正确定位为 `xo8.d(int)`；ID 和 DC 的行插入及数据读取逻辑沿用原实现。
+
+三项功能在官方 13.4.6、13.4.4、13.3.1、13.2.2、13.1.1、NaGram 12.10.3、exteraGram 13.0.3 上均通过静态回归，
+13.4.6 全量静态检查 47 项通过。APK、日志及检查文件位于
+`~/Documents/Codex/scratch/MyInjectorPriv/telegram-13.4.6-profile/`。
+debug、release 构建通过。`installDebug` 的 ADB 上传卡住，改经 shell 上传 APK 并校验 SHA-256 后，
+通过 `pm install -r` 完成更新。用户已在设备上验收，确认目前无异常。
+冷启动 Telegram 后，初始化日志无 Hook 错误及崩溃。

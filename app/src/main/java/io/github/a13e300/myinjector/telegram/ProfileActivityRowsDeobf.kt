@@ -129,7 +129,11 @@ internal fun findProfileActivityRows(bridge: DexKitBridge, baseFragment: String)
     val adapter = bind.className
     val holder = bind.paramTypeNames.first()
     val methods = bridge.findMethod { matcher { declaredClass(adapter) } }
-    save("viewType", telegramNamedMethod(bridge, adapter, "getItemViewType", "int") ?: methods.single { it.paramTypeNames == listOf("int") && it.returnTypeName == "int" && it.modifiers and 0x40 == 0 })
+    // The adapter's color getter also has (int) -> int in 13.4.6.
+    save("viewType", telegramNamedMethod(bridge, adapter, "getItemViewType", "int") ?: methods.single {
+        it.paramTypeNames == listOf("int") && it.returnTypeName == "int" && it.modifiers and 0x40 == 0 &&
+            it.usingFields.any { use -> use.field.className == profile && use.field.typeName == "int" }
+    })
     save("createHolder", telegramNamedMethod(bridge, adapter, "onCreateViewHolder", "android.view.ViewGroup", "int") ?: methods.single {
         it.paramTypeNames == listOf("android.view.ViewGroup", "int") && it.returnTypeName == holder && it.modifiers and 0x40 == 0
     })
