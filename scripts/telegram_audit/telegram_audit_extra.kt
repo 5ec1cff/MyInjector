@@ -40,6 +40,24 @@ private fun auditTopicSwitching(bridge: DexKitBridge, members: ObfsTable) {
 
 private fun auditProfileBlurMembers(bridge: DexKitBridge, members: Map<String, String>) {
     val actions = bridge.getFieldData(members.getValue("actionsView"))!!
+    val topDraw = bridge.getMethodData(members.getValue("topDraw"))!!
+    val actionsExpanded = bridge.getMethodData(members.getValue("actionsSetParentExpanded"))!!
+    check(topDraw.name == "onDraw" && topDraw.paramTypeNames == listOf("android.graphics.Canvas"))
+    check(actionsExpanded.className == actions.typeName && actionsExpanded.paramTypeNames == listOf("float"))
+    val colorKey = bridge.getMethodData(members.getValue("themeColorKey"))!!
+    check(colorKey.paramTypeNames == listOf("java.lang.String") && colorKey.returnTypeName == "int")
+    val getColor = bridge.getMethodData(members.getValue("profileGetThemedColor"))!!
+    check(getColor.className == actions.className && getColor.paramTypeNames == listOf("int"))
+    check(bridge.getMethodData(members.getValue("actionsOnDraw"))!!.className == actions.typeName)
+    members.getValue("headerDrawChild").takeIf { it.isNotEmpty() }?.let { descriptor ->
+        val drawChild = bridge.getMethodData(descriptor)!!
+        val owner = bridge.getFieldData(members.getValue("headerProfileActivity"))!!
+        check(drawChild.paramTypeNames == listOf("android.graphics.Canvas", "android.view.View", "long"))
+        check(owner.className == drawChild.className)
+        check(owner.typeName == actions.className || owner.typeName == "java.lang.Object")
+        val code = blurCode(bridge, drawChild)
+        check(code.reads.any { it.field.descriptor == owner.descriptor })
+    }
     val blurActions = members.getValue("blurActionsView").takeIf { it.isNotEmpty() }?.let { bridge.getFieldData(it)!! }
     check(blurActions == null || actions.typeName == blurActions.typeName)
     val background = bridge.getMethodData(members.getValue("topUpdateBackgroundPaint"))!!
@@ -66,13 +84,28 @@ private fun auditProfileBlurMembers(bridge: DexKitBridge, members: Map<String, S
         val draw = bridge.getMethodData(members.getValue("musicOnDraw"))!!
         val paint = bridge.getFieldData(members.getValue("musicBackgroundPaint"))!!
         val expanded = bridge.getFieldData(members.getValue("musicParentExpanded"))!!
+        val setExpanded = bridge.getMethodData(members.getValue("musicSetParentExpanded"))!!
+        check(setExpanded.className == music.typeName && setExpanded.paramTypeNames == listOf("float"))
         check(draw.className == music.typeName && draw.paramTypeNames == listOf("android.graphics.Canvas"))
         check(paint.className == music.typeName && paint.typeName == "android.graphics.Paint")
         check(expanded.className == music.typeName && expanded.typeName == "float")
         check(scanTelegramDex(bridge, draw).calls.any { call ->
             call.method.name == "drawRoundRect" && call.args.lastOrNull()?.field?.descriptor == paint.descriptor
         })
+        val profileColor = members.getValue("musicHasProfileColor").takeIf { it.isNotEmpty() }?.let { bridge.getFieldData(it)!! }
+        check(profileColor == null || profileColor.className == music.typeName && profileColor.typeName == "boolean")
+        members.getValue("musicTrailingView").takeIf { it.isNotEmpty() }?.let { descriptor ->
+            val trailing = bridge.getFieldData(descriptor)!!
+            check(trailing.className == music.typeName && trailing.typeName == music.typeName)
+            val balance = actions.declaredClass!!.fields.single { it.type.superClass?.name == music.typeName }
+            check(balance.type.methods.none { it.name == "onDraw" && it.paramTypeNames == listOf("android.graphics.Canvas") })
+            check(balance.type.methods.any { method ->
+                method.usingFields.any { it.field.descriptor == profileColor?.descriptor }
+            })
+        }
     }
+    val actionsHeight = bridge.getMethodData(members.getValue("getActionsExtraHeight"))!!
+    check(actionsHeight.className == actions.className && actionsHeight.paramCount == 0 && actionsHeight.returnTypeName == "int")
     println("Profile blur: ${candidates.size} gradient candidates; actions=${actions.descriptor}")
 }
 

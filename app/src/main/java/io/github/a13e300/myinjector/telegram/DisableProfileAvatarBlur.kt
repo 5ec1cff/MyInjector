@@ -1,6 +1,7 @@
 package io.github.a13e300.myinjector.telegram
 
 import android.graphics.Color
+import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
@@ -107,6 +108,23 @@ class DisableProfileAvatarBlur : MyDynHook("disableProfileAvatarBlur") {
      */
     private var changingActionsColor = false
     private val inTopViewDraw = ThreadLocal<Boolean>()
+    private val headerHeights = WeakHashMap<Any, Int>()
+    private val listBackgroundPaint = Paint()
+    private val topLocation = IntArray(2)
+    private val actionsLocation = IntArray(2)
+    private val overlayLocation = IntArray(2)
+    private data class ListStyle(val background: Int, val card: Int)
+    private val listStyles = WeakHashMap<View, ListStyle>()
+
+    private inline fun <T> withMemberValues(obj: Any, vararg values: Pair<String, Any?>, draw: () -> T): T {
+        val fields = values.mapNotNull { (key, value) -> memberFields[key]?.let { Triple(it, it.get(obj), value) } }
+        return try {
+            for ((field, _, value) in fields) field.set(obj, value)
+            draw()
+        } finally {
+            for ((field, previous, _) in fields.asReversed()) field.set(obj, previous)
+        }
+    }
 
     private fun markActionsPulled(actionsViewObj: Any?, pulled: Boolean) {
         val actionsView = actionsViewObj as? View ?: return
@@ -273,11 +291,40 @@ class DisableProfileAvatarBlur : MyDynHook("disableProfileAvatarBlur") {
             memberMethods.getValue("blurDraw").hookNopIf(::isEnabled)
         }
         hookProfileActionsView()
+        memberMethods.getValue("actionsOnDraw").hookReplace(cond = ::isEnabled) { param ->
+            val style = listStyles[param.thisObject as View]
+            if (extendAvatar || style == null) {
+                memberMethods.getValue("actionsOnDraw").callOrig(param.thisObject, *param.args)
+            } else withMemberValues(param.thisObject, "actionsColor" to style.card,
+                "actionsHasColorById" to false, "actionsRadialGradient" to null, "actionsGlassFactory" to null) {
+                withProfileCardPaint(readAs(param.thisObject, "actionsPaint"), style.card) {
+                    memberMethods.getValue("actionsOnDraw").callOrig(param.thisObject, *param.args)
+                }
+            }
+        }
+        // These controls are on a solid background when the photo stops above
+        // them. Keep native contrast handling instead of the white photo text.
+        for (key in listOf("actionsSetParentExpanded", "musicSetParentExpanded")) {
+            memberMethods[key]?.hookBefore(cond = ::isEnabled) {
+                if (!extendAvatar) it.args[0] = 0f
+            }
+        }
+        memberMethods["musicSetButtonColor"]?.hookBefore(cond = ::isEnabled) { param ->
+            if (!extendAvatar) listStyles[param.thisObject as View]?.let { style ->
+                param.args[0] = style.card
+                param.args[1] = false
+            }
+        }
         memberMethods["musicOnDraw"]?.let { draw ->
             draw.hookReplace(cond = ::isEnabled) { param ->
                 val paint = readAs<Paint>(param.thisObject, "musicBackgroundPaint")
                 val expanded = readAs<Float>(param.thisObject, "musicParentExpanded")
-                withProfileMusicBackground(paint, expanded) {
+                val style = listStyles[param.thisObject as View]
+                if (!extendAvatar && style != null && "musicSetButtonColor" in memberMethods) {
+                    withMemberValues(param.thisObject, "musicGlass" to null, "musicHasProfileColor" to false) {
+                        withProfileCardPaint(paint, style.card) { draw.callOrig(param.thisObject, *param.args) }
+                    }
+                } else withProfileMusicBackground(paint, expanded) {
                     draw.callOrig(param.thisObject, *param.args)
                 }
             }
@@ -294,9 +341,14 @@ class DisableProfileAvatarBlur : MyDynHook("disableProfileAvatarBlur") {
             }
 
             val pa = param.thisObject
+            val actionsHeight = invoke("getActionsExtraHeight", pa) as Int
+            // User info can add pills after the gallery has been created.
+            syncProfileGalleryPadding(readAs(pa, "avatarsViewPager"), actionsHeight)
             val overlaysView = (read(pa, "overlaysView") as? View) ?: return@hookAfter
             val actionsView = (read(pa, "actionsView") as? View) ?: return@hookAfter
             val isPulledDown = readAs<Boolean>(pa, "isPulledDown")
+            // Save native header height before shortening the photo's shadow.
+            headerHeights[pa] = overlaysView.layoutParams.height
 
             if (isExteragram) {
                 if (!isForcedByUs(actionsView)) {
@@ -308,13 +360,75 @@ class DisableProfileAvatarBlur : MyDynHook("disableProfileAvatarBlur") {
 
             if (isPulledDown) {
                 val overlaysLp = overlaysView.layoutParams
-                overlaysLp.height -= actionsView.height
+                // Include music and balance pills below the buttons.
+                overlaysLp.height -= actionsHeight
                 overlaysView.requestLayout()
             }
 
             if (isExteragram) {
                 applyActionsStyleByState(actionsView)
             }
+        }
+
+        val colorKey = memberMethods.getValue("themeColorKey")
+        val backgroundKey by lazy { colorKey.invoke(null, "windowBackgroundGray") as Int }
+        val cardKey by lazy { colorKey.invoke(null, "windowBackgroundWhite") as Int }
+        fun updateListStyle(pa: Any): ListStyle? {
+            val active = useProfileListStyle(readAs(pa, "isPulledDown"), readAs(pa, "currentExpandAnimatorValue"))
+            val style = if (!extendAvatar && active) ListStyle(
+                invoke("profileGetThemedColor", pa, backgroundKey) as Int,
+                invoke("profileGetThemedColor", pa, cardKey) as Int
+            ) else null
+            val actions = read(pa, "actionsView") as? View
+            val musicField = memberFields["blurMusicView"]
+            val music = if (musicField?.declaringClass?.isInstance(pa) == true) musicField.get(pa) as? View else null
+            val balance = music?.let { read(it, "musicTrailingView") as? View }
+            for (view in listOfNotNull(actions, music, balance)) {
+                val previous = if (style == null) listStyles.remove(view) else listStyles.put(view, style)
+                if (previous != style) {
+                    view.invalidate()
+                    if (style != null && view !== actions && "musicSetButtonColor" in memberMethods) {
+                        invoke("musicSetButtonColor", view, style.card, false)
+                    }
+                }
+            }
+            return style
+        }
+        memberMethods.getValue("topDraw").hook(cond = ::isEnabled, before = { param ->
+            val pa = read(param.thisObject, "topProfileActivity") ?: return@hook
+            updateListStyle(pa)
+        }, after = { param ->
+            // Older headers have no drawChild override for the buttons.
+            if (extendAvatar || "headerDrawChild" in memberMethods) return@hook
+            val pa = read(param.thisObject, "topProfileActivity") ?: return@hook
+            val top = param.thisObject as View
+            val actions = read(pa, "actionsView") as? View ?: return@hook
+            val overlay = read(pa, "overlaysView") as? View ?: return@hook
+            val style = listStyles[actions] ?: return@hook
+            val height = headerHeights[pa] ?: return@hook
+            top.getLocationInWindow(topLocation)
+            actions.getLocationInWindow(actionsLocation)
+            overlay.getLocationInWindow(overlayLocation)
+            // TopView draws behind the avatar and buttons. Limit the fill to
+            // the native header so list cells keep their own backgrounds.
+            drawProfileListBackground(param.args[0] as Canvas, listBackgroundPaint, style.background,
+                top.width, top.height, (actionsLocation[1] - topLocation[1]).toFloat(),
+                (overlayLocation[1] - topLocation[1] + height).toFloat())
+        })
+        memberMethods["headerDrawChild"]?.hookBefore(cond = ::isEnabled) { param ->
+            if (extendAvatar) return@hookBefore
+            val pa = read(param.thisObject, "headerProfileActivity") ?: return@hookBefore
+            // R8 shares this container class with other screens.
+            if (!memberFields.getValue("actionsView").declaringClass.isInstance(pa)) return@hookBefore
+            val actions = read(pa, "actionsView") as? View ?: return@hookBefore
+            if (param.args[1] !== actions) return@hookBefore
+            val style = updateListStyle(pa) ?: return@hookBefore
+            val actionsHeight = invoke("getActionsExtraHeight", pa) as Int
+            syncProfileGalleryPadding(readAs(pa, "avatarsViewPager"), actionsHeight)
+            val parent = param.thisObject as View
+            // Cover the photo and shadow after they draw, before the buttons.
+            drawProfileListBackground(param.args[0] as Canvas, listBackgroundPaint, style.background,
+                parent.width, parent.height, actions.y, actions.y + actionsHeight)
         }
 
         /*
@@ -550,7 +664,7 @@ class DisableProfileAvatarBlur : MyDynHook("disableProfileAvatarBlur") {
      * - 缓存 Exteragram 原本动态主题色；
      * - 下拉状态时保持可读。
      *
-     * 不 hook onDraw。
+     * 默认按钮样式在单独的 onDraw hook 中处理。
      * 不 hook drawingBlur。
      */
     private fun hookProfileActionsView() {

@@ -43,7 +43,9 @@ internal fun namedProfileBlur(bridge: DexKitBridge): Map<String, String>? {
         method("blurDraw", blur, "draw", "android.graphics.Canvas", "$pa\$AvatarImageView", "float", "float", "boolean", "float", "float")
         method("topSetBackgroundColor", top, "setBackgroundColor", "int")
         method("topUpdateBackgroundPaint", top, "updateBackgroundPaint")
+        method("topDraw", top, "onDraw", "android.graphics.Canvas")
         method("actionsCreateColorShader", actions, "createColorShader")
+        method("actionsSetParentExpanded", actions, "setParentExpanded", "float")
         // 新版 setActionsColor 多出文字颜色参数；使用现有字段／shader 路径，保留原文字色。
         members["actionsSetActionsColor"] = ""
         method("updateExtraViews", pa, "updateExtraViews", "float")

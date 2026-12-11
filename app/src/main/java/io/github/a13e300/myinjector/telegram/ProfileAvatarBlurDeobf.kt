@@ -84,7 +84,8 @@ private fun blurCode(bridge: DexKitBridge, method: MethodData): BlurCode {
 
 private fun findProfileAvatarBlur(bridge: DexKitBridge, baseFragment: String): Map<String, String> {
     namedProfileBlur(bridge)?.let {
-        return it + findProfileMusicMembers(bridge, bridge.getFieldData(it.getValue("blurMusicView")))
+        return it + findProfileMusicMembers(bridge, bridge.getFieldData(it.getValue("blurMusicView"))) +
+            findProfileListStyleMembers(bridge, it)
     }
     val found = linkedMapOf<String, String>()
     fun save(key: String, method: MethodData?) {
@@ -145,6 +146,7 @@ private fun findProfileAvatarBlur(bridge: DexKitBridge, baseFragment: String): M
         matcher { addInvoke { declaredClass("android.graphics.RadialGradient"); name("<init>") } }
     }.single()
     save("topUpdateBackgroundPaint", topBackground)
+    save("topDraw", top.methods.single { it.name == "onDraw" && it.paramTypeNames == listOf("android.graphics.Canvas") })
     // 13.1 的音乐视图也含有 RadialGradient，且会被 TopView 更新颜色。
     // 通过模糊视图的 actions setter 参数确认按钮视图类型，避免把音乐视图选进来。
     val blurActionsType = blur.methods.singleOrNull {
@@ -158,6 +160,9 @@ private fun findProfileAvatarBlur(bridge: DexKitBridge, baseFragment: String): M
     }
     save("actionsView", actions)
     val actionsClass = actions.type
+    save("actionsSetParentExpanded", actionsClass.methods.single {
+        it.name == "setParentExpanded" && it.paramTypeNames == listOf("float")
+    })
     save("blurActionsView", blur.fields.singleOrNull { it.typeName == actions.typeName })
     val shader = actionsClass.findMethod {
         matcher {
@@ -298,25 +303,91 @@ private fun findProfileAvatarBlur(bridge: DexKitBridge, baseFragment: String): M
         }.singleOrNull { it.paramTypeNames == listOf("boolean") || it.paramCount == 0 }
         save("${key}DrawingBlur", disable)
     }
-    return found
+    return found + findProfileListStyleMembers(bridge, found)
+}
+
+private fun findProfileListStyleMembers(bridge: DexKitBridge, members: Map<String, String>): Map<String, String> {
+    val actionsField = bridge.getFieldData(members.getValue("actionsView"))!!
+    val actions = actionsField.type
+    val profile = actionsField.declaredClass!!
+    val provider = profile.methods.single { it.name == "getResourceProvider" && it.paramCount == 0 }.returnTypeName
+    val color = profile.methods.single { method ->
+        method.paramTypeNames == listOf("int") && method.returnTypeName == "int" &&
+            method.usingFields.size == 1 && method.usingFields.single().field.typeName == provider &&
+            method.invokes.size == 1 && method.invokes.any {
+                it.paramTypeNames == listOf("int", provider) && it.returnTypeName == "int"
+            }
+    }
+    val colors = bridge.findMethod { matcher {
+        usingEqStrings("windowBackgroundWhite", "windowBackgroundGray")
+        returnType("android.util.SparseArray")
+    } }.single().declaredClass!!
+    val key = colors.methods.single { it.paramTypeNames == listOf("java.lang.String") && it.returnTypeName == "int" }
+    val headerDraw = bridge.findMethod { matcher {
+        name("drawChild")
+        paramTypes("android.graphics.Canvas", "android.view.View", "long")
+        returnType("boolean")
+    } }.singleOrNull { draw ->
+        (draw.usingFields + draw.invokes.flatMap { it.usingFields }).any {
+            it.field.descriptor == actionsField.descriptor
+        }
+    }
+    val headerOwner = headerDraw?.let { draw ->
+        val code = blurCode(bridge, draw)
+        code.reads.firstOrNull { it.field.descriptor == actionsField.descriptor }?.receiver
+            ?: code.calls.first { call ->
+                call.method.usingFields.any { it.field.descriptor == actionsField.descriptor }
+            }.fields.first()!!
+    }
+    val glassFactory = actions.methods.singleOrNull { it.name == "setGlassFactory" && it.paramCount == 1 }
+        ?.let { setter -> actions.fields.single { it.typeName == setter.paramTypeNames.single() } }
+    val music = members["blurMusicView"]?.takeIf { it.isNotEmpty() }?.let { bridge.getFieldData(it)!!.type }
+    // Older music views choose their own background and have no button color setter.
+    val musicColor = music?.methods?.singleOrNull { it.paramTypeNames == listOf("int", "boolean") && it.returnTypeName == "void" }
+    val trailing = musicColor?.usingFields?.map { it.field }?.distinctBy { it.descriptor }?.singleOrNull {
+        it.className == music!!.name && it.typeName == music.name
+    }
+    val hasProfileColor = musicColor?.let {
+        music!!.methods.single { it.name == "setColor" && it.paramCount == 1 }.usingFields.single {
+            it.usingType == FieldUsingType.Write && it.field.className == music.name && it.field.typeName == "boolean"
+        }.field
+    }
+    val glass = music?.methods?.singleOrNull { it.name == "setGlassFactory" && it.paramCount == 1 }?.let {
+        it.usingFields.single { access ->
+            access.usingType == FieldUsingType.Write && access.field.className == music.name &&
+                access.field.typeName != "float"
+        }.field
+    }
+    return mapOf(
+        "profileGetThemedColor" to color.descriptor, "themeColorKey" to key.descriptor,
+        "headerDrawChild" to headerDraw?.descriptor.orEmpty(),
+        "headerProfileActivity" to headerOwner?.descriptor.orEmpty(),
+        "actionsOnDraw" to actions.methods.single { it.name == "onDraw" && it.paramTypeNames == listOf("android.graphics.Canvas") }.descriptor,
+        "actionsGlassFactory" to glassFactory?.descriptor.orEmpty(),
+        "musicSetButtonColor" to musicColor?.descriptor.orEmpty(),
+        "musicTrailingView" to trailing?.descriptor.orEmpty(),
+        "musicHasProfileColor" to hasProfileColor?.descriptor.orEmpty(),
+        "musicGlass" to glass?.descriptor.orEmpty()
+    )
 }
 
 /** 从实际绘制调用中找背景画笔，排除图标、箭头、描边和渐变专用画笔。 */
 private fun findProfileMusicMembers(bridge: DexKitBridge, music: FieldData?): Map<String, String> {
-    if (music == null) return listOf("musicOnDraw", "musicBackgroundPaint", "musicParentExpanded").associateWith { "" }
+    if (music == null) return listOf("musicOnDraw", "musicBackgroundPaint", "musicParentExpanded", "musicSetParentExpanded").associateWith { "" }
     val draw = music.type.methods.single {
         it.name == "onDraw" && it.paramTypeNames == listOf("android.graphics.Canvas")
     }
     val background = scanTelegramDex(bridge, draw).calls.filter {
         it.method.descriptor == "Landroid/graphics/Paint;->getAlpha()I"
     }.mapNotNull { it.receiver?.field }.distinctBy { it.descriptor }.single()
-    val expanded = music.type.methods.single {
+    val setExpanded = music.type.methods.single {
         it.name == "setParentExpanded" && it.paramTypeNames == listOf("float")
-    }.usingFields.single {
+    }
+    val expanded = setExpanded.usingFields.single {
         it.usingType == FieldUsingType.Write && it.field.className == music.typeName && it.field.typeName == "float"
     }.field
     return mapOf("musicOnDraw" to draw.descriptor, "musicBackgroundPaint" to background.descriptor,
-        "musicParentExpanded" to expanded.descriptor)
+        "musicParentExpanded" to expanded.descriptor, "musicSetParentExpanded" to setExpanded.descriptor)
 }
 
 // A missing optional member is cached as an empty ObfsInfo so warm starts skip DexKit.
@@ -331,9 +402,21 @@ internal fun profileAvatarBlurMembers(creator: ObfsTableCreator): Map<String, Ob
         "topSetBackgroundColor",
         "topProfileActivity",
         "topUpdateBackgroundPaint",
+        "topDraw",
+        "profileGetThemedColor",
+        "themeColorKey",
+        "headerDrawChild",
+        "headerProfileActivity",
+        "actionsOnDraw",
+        "actionsGlassFactory",
+        "musicSetButtonColor",
+        "musicTrailingView",
+        "musicHasProfileColor",
+        "musicGlass",
         "actionsView",
         "blurActionsView",
         "actionsCreateColorShader",
+        "actionsSetParentExpanded",
         "actionsPaint",
         "actionsColor",
         "actionsHasColorById",
@@ -362,6 +445,7 @@ internal fun profileAvatarBlurMembers(creator: ObfsTableCreator): Map<String, Ob
         "musicOnDraw",
         "musicBackgroundPaint",
         "musicParentExpanded",
+        "musicSetParentExpanded",
         "suggestionDrawingBlur",
     )
     return keys.associateWith { key ->

@@ -430,7 +430,8 @@ class TgSettingsDialog(context: Context) : SettingDialog(context) {
                 }
                 toggle(
                     "禁用资料头像模糊",
-                    "disableProfileAvatarBlur"
+                    "disableProfileAvatarBlur",
+                    "未扩展头像范围时，展开后的按钮区使用默认主题样式，不跟随头像背景配色"
                 )
                 toggle(
                     "扩展头像显示范围到操作按钮下",
