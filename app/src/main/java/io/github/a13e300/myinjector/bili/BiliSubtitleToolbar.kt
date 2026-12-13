@@ -98,7 +98,13 @@ internal class BiliSubtitleToolbar(
 
     private fun item(toolbar: Any, menu: BiliSubtitles.Menu, label: String, enabled: Boolean, feature: BiliFeature = BiliFeature.VIEW_SUBTITLES, coverUrl: String? = null): Any {
         // 宿主把点击字段收窄为具体 lambda 类，独立实例用作标记，在 invoke 前处理。
-        val action = clickType.declaredConstructors.single().newInstance(*arrayOfNulls<Any>(6))
+        val action = clickType.declaredConstructors.single().let { constructor ->
+            // R8 合并的 lambda 还会带 int 分支号，捕获字段仍传 null。
+            val args = constructor.parameterTypes.map {
+                if (it == Int::class.javaPrimitiveType) 0 else null
+            }.toTypedArray()
+            constructor.newInstance(*args)
+        }
         val badge = itemConstructor.parameterTypes[2].declaredConstructors.single().let { constructor ->
             constructor.newInstance(*constructor.parameterTypes.map { if (it == String::class.java) "" else 0 }.toTypedArray<Any>())
         }
