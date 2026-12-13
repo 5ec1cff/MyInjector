@@ -4,7 +4,7 @@ import org.json.JSONObject
 
 enum class BiliFeature(val key: String, val title: String, val summary: String, val group: String) {
     BETTER_SHARE("betterShare", "复制原始分享链接", "新版分享在本地生成视频、动态原链接，保留标题和图文内容；旧版替换分享文本中的短链接", "分享与评论"),
-    COPY_COMMENT_LINK("copyCommentLink", "复制评论链接", "在评论长按菜单增加复制直达评论链接的操作，不请求短链接", "分享与评论"),
+    COPY_COMMENT_LINK("copyCommentLink", "复制评论链接", "评论长按菜单增加复制链接、复制评论内容+链接；保留表情文字并支持 HTML，不请求短链接", "分享与评论"),
     COMMENT_LINK_IN_VIDEO("commentLinkInVideo", "在视频中定位评论", "打开带 #reply 的视频评论链接时保留视频页面，避免进入独立评论页", "分享与评论"),
     SHOW_AV("showAv", "显示 AV 号", "视频详情用 AV 号替代 BV 号，切换后对新打开的页面生效", "视频工具"),
     REPLACE_STORY_VIDEO("replaceStoryVideo", "替换竖版视频", "带稿件 ID 的 Story 视频使用普通详情页打开，并关闭自动进入 Story；下一次跳转生效", "视频工具"),

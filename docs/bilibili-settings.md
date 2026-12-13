@@ -30,7 +30,7 @@ Release 编译通过，用户已验证设置入口可用。
 | JSON 键 | 功能 | 生效时机 |
 | --- | --- | --- |
 | betterShare | 复制原始分享链接，包含新旧分享处理 | 下一次生成分享内容或执行复制 |
-| copyCommentLink | 评论菜单复制直达评论链接 | 下一次打开评论菜单 |
+| copyCommentLink | 评论菜单复制直达链接或评论内容+链接，支持纯文本和 HTML | 下一次打开评论菜单 |
 | commentLinkInVideo | 视频评论链接在视频页内定位 | 下一次处理评论链接跳转 |
 | showAv | 视频详情显示 AV 号 | 新页面或后续标题渲染 |
 | replaceStoryVideo | 替换竖版视频为普通详情页，关闭自动进入 Story | 下一次路由跳转或读取自动 Story 配置 |

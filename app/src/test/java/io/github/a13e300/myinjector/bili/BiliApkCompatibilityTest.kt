@@ -112,6 +112,8 @@ class BiliApkCompatibilityTest {
                 "rootCommentId" to "Lc1f1;->c:J",
                 "oid" to "Lc1f1;->x:Ljava/lang/Long;",
                 "type" to "Lc1f1;->y:Ljava/lang/Integer;",
+                "authorName" to "Lc1f1;->f:Ljava/lang/String;",
+                "rawText" to "Lc1f1;->h:Ljava/lang/String;",
                 "entryTitle" to "Lv0f1;->a:Ljava/lang/String;",
                 "entryIcon" to "Lv0f1;->b:Landroidx/compose/ui/graphics/painter/Painter;",
                 "panel" to "Lkntr/common/comment/common/ui/moremenu/j;->a(ILandroidx/compose/runtime/Composer;Landroidx/compose/ui/Modifier;Ljava/util/List;Lkotlin/jvm/functions/Function0;)V",

@@ -2,12 +2,19 @@ package io.github.a13e300.myinjector.bili
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.ClipDescription
 import android.widget.Toast
 import io.github.a13e300.myinjector.arch.ObfsInfo
 import io.github.a13e300.myinjector.arch.currentApplication
 import org.luckypray.dexkit.wrap.DexField
 import org.luckypray.dexkit.wrap.DexMethod
 import java.lang.reflect.Proxy
+
+internal fun BiliCommentCopyText.toBiliCommentClip(label: String): ClipData = ClipData(
+    label,
+    arrayOf(ClipDescription.MIMETYPE_TEXT_PLAIN, ClipDescription.MIMETYPE_TEXT_HTML),
+    ClipData.Item(text, html),
+)
 
 internal fun biliCommentUrl(oid: Long, type: Int, commentId: Long, rootCommentId: Long): String? {
     if (oid <= 0 || commentId <= 0 || rootCommentId < 0) return null
@@ -43,6 +50,8 @@ internal class BiliCommentLink(
     private val rootCommentId = field("rootCommentId")
     private val oid = field("oid")
     private val type = field("type")
+    private val authorName = field("authorName")
+    private val rawText = field("rawText")
     private val title = field("entryTitle")
     private val icon = field("entryIcon")
     private val function0 = classLoader.loadClass("kotlin.jvm.functions.Function0")
@@ -51,7 +60,7 @@ internal class BiliCommentLink(
     private val constructor = title.declaringClass.getDeclaredConstructor(
         String::class.java, icon.type, String::class.java, icon.type, function0
     ).apply { isAccessible = true }
-    private data class Menu(val url: String, val dismiss: Any)
+    private data class Menu(val url: String, val dismiss: Any, val author: String, val content: String)
     private val menus = ThreadLocal.withInitial { mutableListOf<Menu?>() }
 
     fun enter(args: Array<Any?>, enabled: Boolean = true) {
@@ -66,7 +75,9 @@ internal class BiliCommentLink(
             (type.get(model) as? Int) ?: 0,
             commentId.getLong(model), rootCommentId.getLong(model)
         )
-        stack[stack.lastIndex] = url?.let { Menu(it, args[2]!!) }
+        stack[stack.lastIndex] = url?.let {
+            Menu(it, args[2]!!, authorName.get(model) as String, rawText.get(model) as String)
+        }
     }
 
     fun leave() {
@@ -79,32 +90,44 @@ internal class BiliCommentLink(
         val menu = menus.get()?.lastOrNull() ?: return
         val groups = args[listIndex] as List<*>
         val firstGroup = groups.firstOrNull() as? List<*> ?: return
+        if (firstGroup.any { title.get(it) == COPY_CONTENT_LINK } && firstGroup.any { title.get(it) == COPY_LINK }) return
+        val original = firstGroup.filterNot { title.get(it) == COPY_CONTENT_LINK || title.get(it) == COPY_LINK }
         // 当前原生菜单第一组的最后一项固定为“复制文本”，沿用它的图标。
-        val copyText = firstGroup.lastOrNull() ?: return
-        if (groups.any { group -> (group as List<*>).any { title.get(it) == COPY_LINK } }) return
+        val copyText = original.lastOrNull() ?: return
+        val painter = icon.get(copyText)
+        args[listIndex] = listOf(original + listOf(
+            entry(menu, COPY_CONTENT_LINK, painter, withContent = true),
+            entry(menu, COPY_LINK, painter, withContent = false),
+        )) + groups.drop(1)
+    }
+
+    private fun entry(menu: Menu, label: String, painter: Any?, withContent: Boolean): Any {
         val action = Proxy.newProxyInstance(function0.classLoader, arrayOf(function0)) { proxy, method, values ->
             when (method.name) {
                 "invoke" -> {
                     runCatching {
                         val context = currentApplication()
+                        val clip = if (withContent) {
+                            biliCommentCopyText(menu.author, menu.content, menu.url).toBiliCommentClip(label)
+                        } else ClipData.newPlainText(label, menu.url)
                         context.getSystemService(ClipboardManager::class.java)
-                            .setPrimaryClip(ClipData.newPlainText(COPY_LINK, menu.url))
+                            .setPrimaryClip(clip)
                         invoke.invoke(menu.dismiss)
-                        Toast.makeText(context, "已复制评论链接", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, if (withContent) "已复制评论内容和链接" else "已复制评论链接", Toast.LENGTH_SHORT).show()
                     }.onFailure(onError)
                     unit
                 }
-                "toString" -> COPY_LINK
+                "toString" -> label
                 "hashCode" -> System.identityHashCode(proxy)
                 "equals" -> proxy === values?.firstOrNull()
                 else -> error("Unexpected callback: $method")
             }
         }
-        val entry = constructor.newInstance(COPY_LINK, icon.get(copyText), null, null, action)
-        args[listIndex] = listOf(firstGroup + entry) + groups.drop(1)
+        return constructor.newInstance(label, painter, null, null, action)
     }
 
     companion object {
         private const val COPY_LINK = "复制评论链接"
+        private const val COPY_CONTENT_LINK = "复制评论内容+链接"
     }
 }

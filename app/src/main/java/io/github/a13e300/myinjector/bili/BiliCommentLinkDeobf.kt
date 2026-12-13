@@ -18,6 +18,9 @@ internal fun locateBiliCommentLink(bridge: DexKitBridge): Map<String, ObfsInfo> 
         it.usingType == FieldUsingType.Read && it.field.className == overlay.className
     }.map { it.field }.distinctBy { it.descriptor }
     val ids = fields.filter { it.typeName == "long" }
+    // toString 中三个连续文本字段依次为 authorName、presetReplyText、rawText。
+    check(overlay.usingStrings.containsAll(listOf(", authorName=", ", presetReplyText=", ", rawText=")))
+    val texts = fields.filter { it.typeName == "java.lang.String" }
     val entry = bridge.findMethod { matcher { usingEqStrings("MoreMenuEntry(title=") } }.single()
     val entryFields = entry.usingFields.filter {
         it.usingType == FieldUsingType.Read && it.field.className == entry.className
@@ -28,6 +31,8 @@ internal fun locateBiliCommentLink(bridge: DexKitBridge): Map<String, ObfsInfo> 
         "rootCommentId" to ids[2].toObfsInfo(),
         "oid" to fields.single { it.typeName == "java.lang.Long" }.toObfsInfo(),
         "type" to fields.single { it.typeName == "java.lang.Integer" }.toObfsInfo(),
+        "authorName" to texts[0].toObfsInfo(),
+        "rawText" to texts[2].toObfsInfo(),
         "entryTitle" to entryFields.first().toObfsInfo(),
         "entryIcon" to entryFields[1].toObfsInfo(),
     )
@@ -46,7 +51,7 @@ internal fun locateBiliCommentLink(bridge: DexKitBridge): Map<String, ObfsInfo> 
 
 internal fun biliCommentLinkMembers(creator: ObfsTableCreator): Map<String, ObfsInfo> {
     val found by lazy { locateBiliCommentLink(creator.bridge) }
-    return listOf("menu", "commentId", "rootCommentId", "oid", "type", "entryTitle", "entryIcon",
+    return listOf("menu", "commentId", "rootCommentId", "oid", "type", "authorName", "rawText", "entryTitle", "entryIcon",
         "panel", "sheet", "bubble").associateWith { key ->
         creator.create("commentLink.$key") { found.getValue(key) }
     }
