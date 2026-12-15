@@ -39,6 +39,7 @@ internal fun moduleSettingsSections(): List<SettingsSectionSpec> = listOf(
         SettingsItemSpec.Switch("system", "fixHyperOS4GreezeFCMRestrict", "修复 HyperOS4 下的 GMS FCM 拉起", "修复 HyperOS4 下的省电策略属于智能省电的应用无法被 GMS FCM 拉起的问题", false),
     )),
     SettingsSectionSpec("systemui", "系统界面", listOf(
+        SettingsItemSpec.Switch("systemui", "freeformOpacity", "小窗透明", "在小米小窗的三点菜单下调节不透明度，仅对本次小窗有效；贴边时保留原效果，转为全屏或分屏后重置", false),
         SettingsItemSpec.Switch("systemui", "loopNotificationControlCenter", "通知与控制中心循环滑动", "允许向两侧连续切换通知与控制中心（HyperOS）", false),
         SettingsItemSpec.Switch("systemui", "topPullSwitchNotificationControlCenter", "顶部下拉切换通知与控制中心", "面板展开后，仍可从顶部状态栏的通知或控制中心区域下拉切换（HyperOS）", false),
         SettingsItemSpec.Switch("systemui", "showNotificationDetail", "显示通知详情（小米）", "在小米手机上，长按通知可显示详情，点击详情可打开相应的通知渠道管理界面", false),

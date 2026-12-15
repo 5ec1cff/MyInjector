@@ -13,4 +13,5 @@ message SystemUIConfig {
   optional bool fixWhiteSplash = 4;
   optional bool loopNotificationControlCenter = 5;
   optional bool topPullSwitchNotificationControlCenter = 6;
+  optional bool freeformOpacity = 7;
 }

@@ -28,7 +28,8 @@ object SettingsSchema {
             "alwaysExpandNotification" to false,
             "fixWhiteSplash" to false,
             "loopNotificationControlCenter" to false,
-            "topPullSwitchNotificationControlCenter" to false
+            "topPullSwitchNotificationControlCenter" to false,
+            "freeformOpacity" to false
         ),
         "market" to linkedMapOf<String, Any>(
             "marketRemoveSplashAd" to true,

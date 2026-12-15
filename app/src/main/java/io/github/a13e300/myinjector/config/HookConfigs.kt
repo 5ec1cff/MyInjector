@@ -150,6 +150,7 @@ object HookConfigs {
             .setFixWhiteSplash(prefs.getBoolean("fixWhiteSplash", false))
             .setLoopNotificationControlCenter(prefs.getBoolean("loopNotificationControlCenter", false))
             .setTopPullSwitchNotificationControlCenter(prefs.getBoolean("topPullSwitchNotificationControlCenter", false))
+            .setFreeformOpacity(prefs.getBoolean("freeformOpacity", false))
             .build()
     }
 

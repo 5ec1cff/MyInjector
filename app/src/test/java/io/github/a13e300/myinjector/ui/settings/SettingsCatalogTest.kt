@@ -12,7 +12,7 @@ class SettingsCatalogTest {
             "overrideStatusBarRules", "noSwipeToKillLockedProcess", "noSwipeToKillNoRestrictProcess",
             "bypassShellDexOptRestriction", "fixHyperOSAvoidMoveToFront", "fixHyperOS4GreezeFCMRestrict", "showNotificationDetail",
             "noDndNotification", "alwaysExpandNotification", "fixWhiteSplash", "loopNotificationControlCenter",
-            "topPullSwitchNotificationControlCenter",
+            "topPullSwitchNotificationControlCenter", "freeformOpacity",
             "marketRemoveSplashAd",
             "marketSuperMinimalMode",
             "marketSimplifyUpdates",

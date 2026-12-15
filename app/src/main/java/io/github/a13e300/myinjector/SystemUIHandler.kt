@@ -41,7 +41,10 @@ class MyFrameLayout(context: Context) : FrameLayout(context)
 class SystemUIHandler : IHook() {
     @Volatile private var config = SystemUIConfig.getDefaultInstance()
     private val remoteConfig = io.github.a13e300.myinjector.config.RemoteConfig(
-        "systemui", io.github.a13e300.myinjector.config.HookConfigs::systemUI, { config = it },
+        "systemui", io.github.a13e300.myinjector.config.HookConfigs::systemUI, {
+            config = it
+            freeformOpacity.onConfigChanged()
+        },
     )
     private val pluginInitializeLock = Any()
     private var pluginHooked = false
@@ -51,6 +54,9 @@ class SystemUIHandler : IHook() {
     }
     private val shadeTopPull = io.github.a13e300.myinjector.systemui.ShadeTopPullHook {
         config.topPullSwitchNotificationControlCenter
+    }
+    private val freeformOpacity = io.github.a13e300.myinjector.systemui.FreeformOpacityHook {
+        config.freeformOpacity
     }
 
     private fun doHookDndToast(cl: ClassLoader) {
@@ -112,6 +118,7 @@ class SystemUIHandler : IHook() {
         remoteConfig.start()
         subHook(shadeLoop)
         subHook(shadeTopPull)
+        subHook(freeformOpacity)
         hookPlugin()
         hookNotificationInfo()
         hookSplashScreen()
@@ -120,6 +127,7 @@ class SystemUIHandler : IHook() {
     override fun onUnhook(): Boolean {
         if (!shadeLoop.close()) return false
         if (!shadeTopPull.close()) return false
+        freeformOpacity.onUnhook()
         remoteConfig.close()
         removeMyView()
         return true
