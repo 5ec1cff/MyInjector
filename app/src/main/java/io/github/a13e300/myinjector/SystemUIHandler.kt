@@ -1,31 +1,18 @@
 package io.github.a13e300.myinjector
 
 import android.annotation.SuppressLint
-import android.app.INotificationManager
 import android.content.ComponentName
 import android.content.Context
-import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.LayerDrawable
-import android.os.ServiceManager
-import android.provider.Settings
-import android.service.notification.StatusBarNotification
 import android.view.View
-import android.view.ViewGroup
-import android.widget.FrameLayout
-import android.widget.TextView
 import io.github.a13e300.myinjector.arch.IHook
-import io.github.a13e300.myinjector.arch.call
-import io.github.a13e300.myinjector.arch.dp2px
 import io.github.a13e300.myinjector.arch.findClassOf
-import io.github.a13e300.myinjector.arch.findView
-import io.github.a13e300.myinjector.arch.getObj
 import io.github.a13e300.myinjector.arch.getObjAs
 import io.github.a13e300.myinjector.arch.getObjAsN
-import io.github.a13e300.myinjector.arch.getObjS
 import io.github.a13e300.myinjector.arch.hookAllAfter
 import io.github.a13e300.myinjector.arch.hookAllBefore
 import io.github.a13e300.myinjector.arch.hookAllNopIf
@@ -33,11 +20,6 @@ import io.github.a13e300.myinjector.arch.hookBefore
 import io.github.a13e300.myinjector.arch.setObj
 import io.github.a13e300.myinjector.bridge.Unhook
 import java.lang.reflect.Modifier
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.concurrent.CountDownLatch
-
-class MyFrameLayout(context: Context) : FrameLayout(context)
 
 class SystemUIHandler : IHook() {
     @Volatile private var config = SystemUIConfig.getDefaultInstance()
@@ -45,6 +27,7 @@ class SystemUIHandler : IHook() {
         "systemui", io.github.a13e300.myinjector.config.HookConfigs::systemUI, {
             config = it
             freeformOpacity.onConfigChanged()
+            notificationDetails.onConfigChanged()
         },
     )
     private val pluginInitializeLock = Any()
@@ -58,6 +41,10 @@ class SystemUIHandler : IHook() {
     }
     private val freeformOpacity = io.github.a13e300.myinjector.systemui.FreeformOpacityHook {
         config.freeformOpacity
+    }
+
+    private val notificationDetails = io.github.a13e300.myinjector.systemui.NotificationDetailHook {
+        config.showNotificationDetail
     }
 
     private fun doHookDndToast(cl: ClassLoader) {
@@ -121,7 +108,8 @@ class SystemUIHandler : IHook() {
         subHook(shadeTopPull)
         subHook(freeformOpacity)
         hookPlugin()
-        hookNotificationInfo()
+        subHook(notificationDetails)
+        hookExpandNotification()
         hookSplashScreen()
     }
 
@@ -130,182 +118,8 @@ class SystemUIHandler : IHook() {
         if (!shadeTopPull.close()) return false
         freeformOpacity.onUnhook()
         remoteConfig.close()
-        removeMyView()
+        notificationDetails.onUnhook()
         return true
-    }
-
-    private var injectedRoot: ViewGroup? = null
-
-    private fun removeMyView() {
-        injectedRoot?.let { vg ->
-            val latch = CountDownLatch(1)
-            vg.post {
-                runCatching {
-                    val injected =
-                        vg.findView { it.javaClass == MyFrameLayout::class.java } as? MyFrameLayout
-                    if (injected != null) {
-                        logD("removed injected $injected from $vg")
-                        vg.removeView(injected)
-                    }
-                    injectedRoot = null
-                }.onFailure {
-                    logE("removeMyView", it)
-                }
-                latch.countDown()
-            }
-            latch.await()
-        }
-    }
-
-    @SuppressLint("DiscouragedPrivateApi", "NewApi", "SetTextI18n")
-    private fun hookNotificationInfo() {
-        val nm by lazy {
-            INotificationManager.Stub.asInterface(ServiceManager.getService("notification"))
-        }
-        val modalWindowViewClass =
-            findClass("com.android.systemui.statusbar.notification.modal.ModalWindowView")
-        modalWindowViewClass.hookAllAfter("enterModal") { param ->
-                val modalWindowView = param.thisObject as FrameLayout
-                val parent = modalWindowView.parent as FrameLayout
-                val context = modalWindowView.context.applicationContext
-            val findRoot =
-                parent.findView { it.javaClass == MyFrameLayout::class.java } as? MyFrameLayout
-            if (findRoot == null) {
-                if (!config.showNotificationDetail) {
-                    return@hookAllAfter
-                }
-                parent.addView(
-                    MyFrameLayout(context).apply {
-                        setBackgroundColor(0x99ffffff.toInt())
-                        addView(
-                            TextView(context),
-                            ViewGroup.MarginLayoutParams(
-                                ViewGroup.LayoutParams.MATCH_PARENT,
-                                ViewGroup.LayoutParams.WRAP_CONTENT
-                            ).apply {
-                                val px = 8.dp2px(context.resources).toInt()
-                                setMargins(px, px, px, px)
-                            }
-                        )
-                    },
-                    ViewGroup.MarginLayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT
-                    ).apply {
-                        val px = 8.dp2px(context.resources).toInt()
-                        val topOffset = 20.dp2px(context.resources).toInt()
-                        setMargins(px, px + topOffset, px, px)
-                    }
-                )
-                injectedRoot = parent
-                logD("injectedRoot = $parent")
-            }
-
-            val root = findRoot
-                ?: parent.findView { it.javaClass == MyFrameLayout::class.java } as MyFrameLayout
-                if (!config.showNotificationDetail) {
-                    root.visibility = View.GONE
-                    return@hookAllAfter
-                } else {
-                    root.visibility = View.VISIBLE
-                }
-
-                val tv = root.getChildAt(0) as TextView
-                val entry = param.args[0] // NotificationEntry
-                val sbn = entry?.getObj("mSbn") as? StatusBarNotification
-                // MIUI will fake Sbn.getPackageName, so we should get the real package name from the original field
-                val field = try {
-                    StatusBarNotification::class.java.getDeclaredField("pkg")
-                        .also { it.isAccessible = true }
-                } catch (_: NoSuchFieldException) {
-                    null
-                }
-                if (sbn != null) {
-                    val realPkgName = field?.let { it.get(sbn) as String } ?: sbn.packageName
-                    val pkgName = sbn.packageName
-                    val channel = kotlin.runCatching {
-                        nm.getNotificationChannel(
-                            "com.android.systemui",
-                            sbn.getObj("user").call("getIdentifier") as Int,
-                            realPkgName,
-                            sbn.notification.channelId
-                        )
-                    }.onFailure { logE("getNotificationChannel", it) }
-                        .getOrNull()
-                    tv.text = StringBuilder().apply {
-                        append("channelId=${sbn.notification.channelId}\n")
-                        if (channel != null) append("channel=${channel.name}\n")
-                        append("pkg=$pkgName\n")
-                        if (realPkgName != pkgName) append("realPkg=$realPkgName\n")
-                        if (sbn.opPkg != pkgName) append("opPkg=${sbn.opPkg}\n")
-                        append("id=${sbn.id}\n")
-                        append(
-                            "initialPid=${sbn.getObj("initialPid")}\n"
-                        )
-                        append(
-                            "time=${sbn.postTime} (${
-                                SimpleDateFormat.getDateTimeInstance()
-                                    .format(Date(sbn.postTime))
-                            })"
-                        )
-                    }
-                    val dependencyClass = findClass(
-                        "com.android.systemui.Dependency"
-                    )
-                    val commandQueueClass = findClass(
-                        "com.android.systemui.statusbar.CommandQueue"
-                    )
-                    val dep by lazy { dependencyClass.getObjS("sDependency") }
-                    fun getModalControllerLegacy(): Any {
-                        val modalControllerClass =
-                            findClass("com.android.systemui.statusbar.notification.modal.ModalController")
-                        return dep.call("getDependencyInner", modalControllerClass)!!
-                    }
-
-                    fun getModalController(): Any? {
-                        runCatching {
-                            return modalWindowView.getObjAsN("mModalController")
-                        }
-                        return null
-                    }
-                    (tv.parent as View).setOnClickListener {
-                        runCatching {
-                            val mc = getModalController() ?: getModalControllerLegacy()
-                            mc.call(
-                                "animExitModal",
-                                50L,
-                                true,
-                                "MORE" /*com.miui.systemui.events.ModalExitMode.MORE.name*/,
-                                false
-                            )
-                            val cq = dep.call("getDependencyInner", commandQueueClass)
-                            cq.call("animateCollapsePanels", 0, false)
-                            // com.android.systemui.statusbar.notification.row.MiuiNotificationMenuRow$$ExternalSyntheticLambda1
-                        }.onFailure {
-                            logE("exit modal: ", it)
-                        }
-                        // https://cs.android.com/android/platform/superproject/main/+/main:packages/apps/Settings/src/com/android/settings/notification/app/NotificationSettings.java;l=121;drc=d5137445c0d4067406cb3e38aade5507ff2fcd16
-                        context.startActivity(
-                            Intent(
-                                Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS
-                            )
-                                .putExtra(Settings.EXTRA_APP_PACKAGE, realPkgName)
-                                .putExtra(Settings.EXTRA_CHANNEL_ID, sbn.notification.channelId)
-                                .putExtra(
-                                    "app_uid" /*Settings.EXTRA_APP_UID*/,
-                                    sbn.getObjAs<Int>("uid")
-                                )
-                                .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
-                        )
-                    }
-                } else {
-                    tv.text = "Failed to get StatusBarNotification!\nentry=$entry mSbn=${
-                        entry.getObj("mSbn")
-                    }"
-                }
-            }
-
-        hookExpandNotification()
     }
 
     private fun hookExpandNotification() = runCatching {

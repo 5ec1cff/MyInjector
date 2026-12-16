@@ -42,7 +42,7 @@ internal fun moduleSettingsSections(): List<SettingsSectionSpec> = listOf(
         SettingsItemSpec.Switch("systemui", "freeformOpacity", "小窗透明", "在小米小窗的三点菜单下调节不透明度，仅对本次小窗有效；贴边时保留原效果，转为全屏或分屏后重置", false),
         SettingsItemSpec.Switch("systemui", "loopNotificationControlCenter", "通知与控制中心循环滑动", "允许向两侧连续切换通知与控制中心（HyperOS）", false),
         SettingsItemSpec.Switch("systemui", "topPullSwitchNotificationControlCenter", "顶部下拉切换通知与控制中心", "面板展开后，仍可从顶部状态栏的通知或控制中心区域下拉切换（HyperOS）", false),
-        SettingsItemSpec.Switch("systemui", "showNotificationDetail", "显示通知详情（小米）", "在小米手机上，长按通知可显示详情，点击详情可打开相应的通知渠道管理界面", false),
+        SettingsItemSpec.Switch("systemui", "showNotificationDetail", "显示通知详情（小米）", "长按通知显示详情卡片，支持滚动、复制字段和打开通知渠道设置", false),
         SettingsItemSpec.Switch("systemui", "noDndNotification", "勿扰模式无通知（小米）", "阻止小米手机上通过磁贴外的方式开关勿扰模式开关后显示 Toast 或者灵动额头", false),
         SettingsItemSpec.Switch("systemui", "alwaysExpandNotification", "总是展开通知", "以便使用按钮", false),
         SettingsItemSpec.Switch("systemui", "fixWhiteSplash", "修复纯白 Splash", "夜间模式将具有纯白背景的 Splash 变为黑色", false),
