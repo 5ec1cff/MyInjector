@@ -29,6 +29,7 @@ import io.github.a13e300.myinjector.arch.getObjS
 import io.github.a13e300.myinjector.arch.hookAllAfter
 import io.github.a13e300.myinjector.arch.hookAllBefore
 import io.github.a13e300.myinjector.arch.hookAllNopIf
+import io.github.a13e300.myinjector.arch.hookBefore
 import io.github.a13e300.myinjector.arch.setObj
 import io.github.a13e300.myinjector.bridge.Unhook
 import java.lang.reflect.Modifier
@@ -310,15 +311,27 @@ class SystemUIHandler : IHook() {
     private fun hookExpandNotification() = runCatching {
         val clz =
             findClass("com.android.systemui.statusbar.notification.row.ExpandableNotificationRow")
-        val hasIsExpandable = clz.declaredMethods.any { it.name == "isExpandable" }
         val rootViewClz = findClass("com.android.systemui.shade.NotificationShadeWindowView")
-        clz.hookAllBefore("isExpanded") { param ->
-            if (!config.alwaysExpandNotification) return@hookAllBefore
-            if ((param.thisObject as View).rootView.javaClass == rootViewClz) {
-                param.result = if (hasIsExpandable) param.thisObject.call("isExpandable")
-                else param.thisObject.call("isExpandable$1")
+        // 新版 R8 将 isExpanded 改名为 isExpanded$1，先确认实际入口再安装。
+        val expanded = clz.declaredMethods.filter { method ->
+            (method.name == "isExpanded" || method.name.startsWith("isExpanded\$")) &&
+                method.returnType == Boolean::class.javaPrimitiveType &&
+                method.parameterCount <= 1 &&
+                method.parameterTypes.all { it == Boolean::class.javaPrimitiveType }
+        }
+        check(expanded.isNotEmpty()) { "notification expansion method missing" }
+        val expandable = clz.declaredMethods.single { method ->
+            (method.name == "isExpandable" || method.name.startsWith("isExpandable\$")) &&
+                method.returnType == Boolean::class.javaPrimitiveType && method.parameterCount == 0
+        }.apply { isAccessible = true }
+        expanded.forEach { method ->
+            method.hookBefore { param ->
+                if (config.alwaysExpandNotification && rootViewClz.isInstance((param.thisObject as View).rootView)) {
+                    param.result = expandable.invoke(param.thisObject)
+                }
             }
         }
+        logD("notification expansion hooks installed: ${expanded.joinToString { it.name }}")
     }.onFailure {
         logE("hookExpandNotification", it)
     }
