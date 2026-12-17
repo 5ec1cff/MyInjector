@@ -46,6 +46,9 @@ class SystemUIHandler : IHook() {
     private val notificationDetails = io.github.a13e300.myinjector.systemui.NotificationDetailHook {
         config.showNotificationDetail
     }
+    private val notificationMiniWindow = io.github.a13e300.myinjector.systemui.NotificationMiniWindowHook {
+        config.allowAllNotificationMiniWindow
+    }
 
     private fun doHookDndToast(cl: ClassLoader) {
         synchronized(pluginInitializeLock) {
@@ -109,6 +112,7 @@ class SystemUIHandler : IHook() {
         subHook(freeformOpacity)
         hookPlugin()
         subHook(notificationDetails)
+        subHook(notificationMiniWindow)
         hookExpandNotification()
         hookSplashScreen()
     }
@@ -119,6 +123,7 @@ class SystemUIHandler : IHook() {
         freeformOpacity.onUnhook()
         remoteConfig.close()
         notificationDetails.onUnhook()
+        notificationMiniWindow.onUnhook()
         return true
     }
 

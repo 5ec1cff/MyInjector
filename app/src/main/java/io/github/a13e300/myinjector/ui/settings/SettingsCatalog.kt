@@ -45,6 +45,7 @@ internal fun moduleSettingsSections(): List<SettingsSectionSpec> = listOf(
         SettingsItemSpec.Switch("systemui", "showNotificationDetail", "显示通知详情（小米）", "长按通知显示详情卡片，支持滚动、复制字段和打开通知渠道设置", false),
         SettingsItemSpec.Switch("systemui", "noDndNotification", "勿扰模式无通知（小米）", "阻止小米手机上通过磁贴外的方式开关勿扰模式开关后显示 Toast 或者灵动额头", false),
         SettingsItemSpec.Switch("systemui", "alwaysExpandNotification", "总是展开通知", "以便使用按钮", false),
+        SettingsItemSpec.Switch("systemui", "allowAllNotificationMiniWindow", "所有应用通知小窗（小米）", "解除通知小窗的应用名单及前台、已有小窗限制，允许从悬浮通知或长按通知下拉打开小窗", false),
         SettingsItemSpec.Switch("systemui", "fixWhiteSplash", "修复纯白 Splash", "夜间模式将具有纯白背景的 Splash 变为黑色", false),
     )),
     SettingsSectionSpec("market", "应用商店", listOf(

@@ -151,6 +151,7 @@ object HookConfigs {
             .setLoopNotificationControlCenter(prefs.getBoolean("loopNotificationControlCenter", false))
             .setTopPullSwitchNotificationControlCenter(prefs.getBoolean("topPullSwitchNotificationControlCenter", false))
             .setFreeformOpacity(prefs.getBoolean("freeformOpacity", false))
+            .setAllowAllNotificationMiniWindow(prefs.getBoolean("allowAllNotificationMiniWindow", false))
             .build()
     }
 

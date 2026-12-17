@@ -14,4 +14,5 @@ message SystemUIConfig {
   optional bool loopNotificationControlCenter = 5;
   optional bool topPullSwitchNotificationControlCenter = 6;
   optional bool freeformOpacity = 7;
+  optional bool allowAllNotificationMiniWindow = 8;
 }
