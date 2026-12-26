@@ -406,6 +406,10 @@ internal class BiliVideoCardTask(
     }
 
     private fun installNewRelate(members: Map<String, ObfsInfo>, hooks: MutableList<Unhook>) {
+        if ("extraItem" in members) {
+            installNewRelateExtras(members, hooks)
+            return
+        }
         val show = method(members.getValue("show"))
         val add = method(members.getValue("add"))
         val service = field(members.getValue("service"))
@@ -476,6 +480,38 @@ internal class BiliVideoCardTask(
             // 外层原生回调仍负责关闭菜单，不进入反馈上报分支。
             invoke.invoke(action(target, function0))
             param.result = unit
+        }
+    }
+
+    private fun installNewRelateExtras(members: Map<String, ObfsInfo>, hooks: MutableList<Unhook>) {
+        val show = method(members.getValue("show"))
+        val entry = DexMethod(members.getValue("extraItem").descriptor).getConstructorInstance(loader)
+            .apply { isAccessible = true }
+        val basic = field(members.getValue("basic"))
+        val goto = method(members.getValue("goto"))
+        val id = field(members.getValue("id"))
+        val listIndex = show.parameterTypes.indexOf(List::class.java)
+        check(listIndex > 0 && show.parameterTypes.last() == Int::class.javaPrimitiveType)
+        val topActivity = loader.loadClass("com.bilibili.base.BiliContext").getMethod("topActivity")
+        val isNight = loader.loadClass("com.bilibili.lib.ui.util.MultipleThemeUtils")
+            .getMethod("isNightTheme", Context::class.java)
+        hooks += show.hookBefore { param ->
+            if (!enabled()) return@hookBefore
+            runCatching {
+                val card = param.args[1]!!
+                if (goto.invoke(card) !in listOf("av", "vertical_av")) return@runCatching
+                val activity = topActivity.invoke(null) as? Activity ?: return@runCatching
+                val target = target(activity, id.getLong(basic.get(card)).toString()) ?: return@runCatching
+                val icon = Uri.fromFile(File(biliVideoTaskIcon(activity, isNight.invoke(null, activity) == true))).toString()
+                val item = entry.newInstance(TITLE, icon, action(target, function0))
+                // 第一个参数是接收者，默认参数位图不计入它。取消列表的默认值，保留其他位。
+                val mask = param.args.last() as Int
+                val defaultList = 1 shl (listIndex - 1)
+                val original = if (mask and defaultList != 0) emptyList<Any>()
+                    else (param.args[listIndex] as List<*>)
+                param.args[listIndex] = original + item
+                param.args[param.args.lastIndex] = mask and defaultList.inv()
+            }.onFailure { onError("添加新版推荐菜单项", it) }
         }
     }
 

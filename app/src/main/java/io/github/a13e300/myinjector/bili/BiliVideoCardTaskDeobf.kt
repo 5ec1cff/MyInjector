@@ -89,18 +89,35 @@ private fun locateSearchVideoMenu(bridge: DexKitBridge): Map<String, ObfsInfo> {
         "reason" to reason.declaredClass!!.toObfsInfo())
 }
 
-private fun locateNewRelateVideoMenu(bridge: DexKitBridge): Map<String, ObfsInfo> {
+internal fun locateBiliNewRelateVideoMenu(bridge: DexKitBridge): Map<String, ObfsInfo> {
     val prefix = "com.bilibili.ship.theseus2.united.page.intro.module.relate."
     val helper = bridge.getClassData(prefix + "RelateCardMoreMenuHelper")!!
     val card = bridge.getClassData(prefix + "RelateCard")!!
-    val show = helper.methods.single { it.paramCount == 13 && it.paramTypeNames.first() == helper.name }
+    val show = helper.methods.single {
+        it.paramTypeNames.take(2) == listOf(helper.name, card.name) &&
+            "VIEW_ORIGIN" in it.usingStrings && "VIEW_TRANSLATED" in it.usingStrings
+    }
+    val basic = bridge.findMethod { matcher { usingEqStrings("RelateCardBasicInfo(title=") } }
+        .single { it.className.startsWith(prefix) }
+    val common = mapOf(
+        "show" to show.toObfsInfo(),
+        "basic" to card.fields.single { it.typeName == basic.className }.toObfsInfo(),
+        "goto" to card.methods.single { "av" in it.usingStrings && "app-av" in it.usingStrings }.toObfsInfo(),
+        "id" to basic.readFields().last { it.typeName == "long" }.toObfsInfo(),
+    )
+    // 9.25 的额外操作项由普通菜单和 NF 菜单共用，直接使用这条原生路径。
+    if ("java.util.List" in show.paramTypeNames) {
+        val entry = show.usingFields.filter { it.field.typeName == "kotlin.jvm.functions.Function0" }
+            .map { it.field.declaredClass }.distinctBy { it.name }.flatMap { it.methods }
+            .single { it.isConstructor && it.paramTypeNames == listOf(
+                "java.lang.String", "java.lang.String", "kotlin.jvm.functions.Function0") }
+        return common + ("extraItem" to entry.toObfsInfo())
+    }
     val add = show.invokes.single {
         it.paramTypeNames.takeLast(2) == listOf("java.lang.String", "kotlin.jvm.functions.Function0") &&
             it.paramCount == 3 && it.methodName != "<init>"
     }
     val service = bridge.getClassData(add.paramTypeNames[0])!!
-    val basic = bridge.findMethod { matcher { usingEqStrings("RelateCardBasicInfo(title=") } }
-        .single { it.className.startsWith(prefix) }
     val nf = bridge.findMethod { matcher {
         usingEqStrings("https://app.bilibili.com/x/v2/feed/nf")
     } }.single { it.className.startsWith(prefix) }
@@ -111,13 +128,10 @@ private fun locateNewRelateVideoMenu(bridge: DexKitBridge): Map<String, ObfsInfo
     val response = bridge.findMethod { matcher { usingEqStrings("RelateNfResponse(groups=") } }.single()
     val group = bridge.findMethod { matcher { usingEqStrings("RelateNfGroup(style=") } }.single()
     val item = bridge.findMethod { matcher { usingEqStrings("RelateNfItem(id=") } }.single()
-    return mapOf(
-        "show" to show.toObfsInfo(), "add" to add.toObfsInfo(),
+    return common + mapOf(
+        "add" to add.toObfsInfo(),
         "service" to helper.fields.single { it.typeName == service.name }.toObfsInfo(),
         "display" to service.methods.single { it.methodName != "<init>" }.toObfsInfo(),
-        "basic" to card.fields.single { it.typeName == basic.className }.toObfsInfo(),
-        "goto" to card.methods.single { "av" in it.usingStrings && "app-av" in it.usingStrings }.toObfsInfo(),
-        "id" to basic.readFields().last { it.typeName == "long" }.toObfsInfo(),
         "nfMenu" to nfMenu.toObfsInfo(),
         "nfCard" to bridge.getClassData(callback)!!.fields.single { it.typeName == card.name }.toObfsInfo(),
         "nfClick" to bridge.getClassData(callback)!!.methods.single { it.methodName == "invoke" }.toObfsInfo(),
@@ -132,7 +146,7 @@ internal fun biliVideoCardTaskMembers(creator: ObfsTableCreator, kind: String): 
             "home" -> locateHomeVideoMenu(creator.bridge)
             "relate" -> locateRelateVideoMenu(creator.bridge)
             "search" -> locateSearchVideoMenu(creator.bridge)
-            "newRelate" -> locateNewRelateVideoMenu(creator.bridge)
+            "newRelate" -> locateBiliNewRelateVideoMenu(creator.bridge)
             else -> error("Unknown video menu: $kind")
         }
     }
@@ -141,8 +155,15 @@ internal fun biliVideoCardTaskMembers(creator: ObfsTableCreator, kind: String): 
             "entry0", "entry1", "dragMenu")
         "relate" -> listOf("show", "add", "basic", "goto", "id", "nf", "threePoint", "feedback")
         "search" -> listOf("show", "panel", "grid", "section", "reason")
-        "newRelate" -> listOf("show", "add", "service", "display", "basic", "goto", "id",
-            "nfMenu", "nfCard", "nfClick", "response", "group", "item")
+        "newRelate" -> {
+            val show = creator.create("videoCardTask.newRelate.show") { found.getValue("show") }
+            if ("Ljava/util/List;" in show.descriptor) {
+                listOf("show", "basic", "goto", "id", "extraItem")
+            } else {
+                listOf("show", "add", "service", "display", "basic", "goto", "id",
+                    "nfMenu", "nfCard", "nfClick", "response", "group", "item")
+            }
+        }
         else -> error("Unknown video menu: $kind")
     }
     return keys.associateWith { key -> creator.create("videoCardTask.$kind.$key") { found.getValue(key) } }
