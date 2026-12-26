@@ -18,6 +18,8 @@ import io.github.a13e300.myinjector.arch.hookConstantIf
 import io.github.a13e300.myinjector.arch.hook
 import io.github.a13e300.myinjector.bili.BiliCommentLink
 import io.github.a13e300.myinjector.bili.BiliCommentRoute
+import io.github.a13e300.myinjector.bili.BiliCommentEmote
+import io.github.a13e300.myinjector.bili.biliCommentEmoteMembers
 import io.github.a13e300.myinjector.bili.BiliSubtitles
 import io.github.a13e300.myinjector.bili.BiliSubtitleToolbar
 import io.github.a13e300.myinjector.bili.BiliCover
@@ -226,6 +228,21 @@ class BiliHandler : IHook() {
             }
             logD("bili comment copy link installed: ${link.menu}")
         }.onFailure { reportError(BiliFeature.COPY_COMMENT_LINK, "hookCommentLink", it) }
+    }
+
+    private fun hookCommentEmotePackageId(creator: ObfsTableCreator) {
+        val feature = BiliFeature.SHOW_COMMENT_EMOTE_PACKAGE_ID
+        runCatching {
+            val emote = BiliCommentEmote(classLoader, biliCommentEmoteMembers(creator))
+            hooks += emote.content.hook(before = { param ->
+                runCatching { emote.scope.enter(param.args[0]!!, settings.isEnabled(feature)) }
+                    .onFailure { reportError(feature, "读取表情包 ID", it) }
+            }, after = { emote.scope.leave() })
+            hooks += emote.text.hookBefore { param ->
+                runCatching { emote.scope.updateText(param.args) }
+                    .onFailure { reportError(feature, "显示表情包 ID", it) }
+            }
+        }.onFailure { reportError(feature, "安装表情包 ID Hook", it) }
     }
 
     private fun hookCommentLinkInVideo(creator: ObfsTableCreator) {
@@ -483,6 +500,7 @@ class BiliHandler : IHook() {
             hookShare(creator)
             hookNewShare(creator)
             hookCommentLink(creator)
+            hookCommentEmotePackageId(creator)
             hookCommentLinkInVideo(creator)
             hookViewActions(creator)
             hookAd(creator)
