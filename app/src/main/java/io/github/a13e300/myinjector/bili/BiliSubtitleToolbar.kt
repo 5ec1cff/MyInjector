@@ -26,6 +26,7 @@ internal class BiliSubtitleToolbar(
     private val members: Map<String, ObfsInfo>,
     private val subtitles: BiliSubtitles?,
     private val cover: BiliCover?,
+    private val restrictions: BiliRestrictionDialog?,
     private val isEnabled: (BiliFeature) -> Boolean,
     private val onError: (BiliFeature, String, Throwable) -> Unit,
 ) {
@@ -56,7 +57,7 @@ internal class BiliSubtitleToolbar(
     private val stateFlow = loader.loadClass("kotlinx.coroutines.flow.StateFlowKt").getMethod("MutableStateFlow", Any::class.java)
     private val alpha = loader.loadClass("androidx.compose.ui.draw.AlphaKt")
         .getMethod("alpha", clickable.returnType, Float::class.javaPrimitiveType)
-    private data class Action(val toolbar: WeakReference<Any>, val menu: BiliSubtitles.Menu, val enabled: Boolean, val feature: BiliFeature, val coverUrl: String? = null)
+    private data class Action(val toolbar: WeakReference<Any>, val menu: BiliSubtitles.Menu, val enabled: Boolean, val feature: BiliFeature, val coverUrl: String? = null, val restrictionTarget: BiliPlayTarget? = null)
     private data class Group(val toolbar: Any, var added: Boolean = false)
     private val scope = ThreadLocal<Group>()
     private val disabled = ThreadLocal<Boolean>()
@@ -84,6 +85,13 @@ internal class BiliSubtitleToolbar(
             canvas.drawLine(20f, 20f, 40f, 38f, paint)
             paint.style = Paint.Style.FILL
             canvas.drawCircle(33f, 17f, 4f, paint)
+        } else if (feature == BiliFeature.SHOW_ORIGINAL_PLAY_LIMIT) {
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = 2f
+            canvas.drawCircle(24f, 24f, 17f, paint)
+            paint.style = Paint.Style.FILL
+            paint.isFakeBoldText = true
+            canvas.drawText("i", 24f, 33f, paint)
         } else {
             canvas.drawText("CC", 24f, 33f, paint)
         }
@@ -96,7 +104,7 @@ internal class BiliSubtitleToolbar(
         return file.absolutePath.also { iconPaths[feature] = it }
     }
 
-    private fun item(toolbar: Any, menu: BiliSubtitles.Menu, label: String, enabled: Boolean, feature: BiliFeature = BiliFeature.VIEW_SUBTITLES, coverUrl: String? = null): Any {
+    private fun item(toolbar: Any, menu: BiliSubtitles.Menu, label: String, enabled: Boolean, feature: BiliFeature = BiliFeature.VIEW_SUBTITLES, coverUrl: String? = null, restrictionTarget: BiliPlayTarget? = null): Any {
         // 宿主把点击字段收窄为具体 lambda 类，独立实例用作标记，在 invoke 前处理。
         val action = clickType.declaredConstructors.single().let { constructor ->
             // R8 合并的 lambda 还会带 int 分支号，捕获字段仍传 null。
@@ -111,7 +119,7 @@ internal class BiliSubtitleToolbar(
         val expose = itemConstructor.parameterTypes[6].getConstructor(function0).newInstance(noAction)
         val item = itemConstructor.newInstance(icon(menu.activity.get()!!, feature), false,
             badge, stateFlow.invoke(null, label), action, noAction, expose)
-        actions[action] = Action(WeakReference(toolbar), menu, enabled, feature, coverUrl)
+        actions[action] = Action(WeakReference(toolbar), menu, enabled, feature, coverUrl, restrictionTarget)
         items[item] = !enabled
         return item
     }
@@ -120,6 +128,7 @@ internal class BiliSubtitleToolbar(
         if (subtitles != null) onError(BiliFeature.VIEW_SUBTITLES, stage, error)
         if (cover != null) onError(BiliFeature.VIEW_COVER, stage, error)
         onError(BiliFeature.OPEN_VIDEO_IN_NEW_TASK, stage, error)
+        if (restrictions != null) onError(BiliFeature.SHOW_ORIGINAL_PLAY_LIMIT, stage, error)
     }.getOrNull()
 
     fun install(hooks: MutableList<Unhook>) {
@@ -148,6 +157,13 @@ internal class BiliSubtitleToolbar(
                     val menu = BiliSubtitles.Menu(WeakReference(activity), emptyList(), "")
                     add(item(current.toolbar, menu, "在新任务打开", true, BiliFeature.OPEN_VIDEO_IN_NEW_TASK))
                 }.onFailure { onError(BiliFeature.OPEN_VIDEO_IN_NEW_TASK, "插入新任务按钮", it) }
+                if (restrictions != null && isEnabled(BiliFeature.SHOW_ORIGINAL_PLAY_LIMIT)) runCatching {
+                    val activity = (toolbarContext.get(current.toolbar) as Context).findBaseActivity()
+                    val menu = BiliSubtitles.Menu(WeakReference(activity), emptyList(), "")
+                    val target = restrictions.toolbarTarget(current.toolbar, members.getValue("toolbarContainer"))
+                    add(item(current.toolbar, menu, "查看播放限制", true, BiliFeature.SHOW_ORIGINAL_PLAY_LIMIT,
+                        restrictionTarget = target))
+                }.onFailure { onError(BiliFeature.SHOW_ORIGINAL_PLAY_LIMIT, "插入播放限制按钮", it) }
             }
             if (added.isNotEmpty()) menuAction("更新视频操作菜单") {
                 param.args[0] = added + (param.args[0] as List<*>)
@@ -167,6 +183,7 @@ internal class BiliSubtitleToolbar(
                     runCatching {
                         when (action.feature) {
                             BiliFeature.VIEW_COVER -> cover!!.show(activity, action.coverUrl!!)
+                            BiliFeature.SHOW_ORIGINAL_PLAY_LIMIT -> restrictions!!.show(activity, action.restrictionTarget!!)
                             BiliFeature.OPEN_VIDEO_IN_NEW_TASK -> openBiliVideoInNewTask(activity)
                             else -> showBiliSubtitleDialog(activity, action.menu.tracks)
                         }

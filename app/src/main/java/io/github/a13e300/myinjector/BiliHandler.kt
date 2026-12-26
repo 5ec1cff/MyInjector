@@ -19,6 +19,11 @@ import io.github.a13e300.myinjector.arch.hook
 import io.github.a13e300.myinjector.bili.BiliCommentLink
 import io.github.a13e300.myinjector.bili.BiliCommentRoute
 import io.github.a13e300.myinjector.bili.BiliCommentEmote
+import io.github.a13e300.myinjector.bili.BiliPlayLimit
+import io.github.a13e300.myinjector.bili.BiliListenUnlock
+import io.github.a13e300.myinjector.bili.BiliRestrictionDialog
+import io.github.a13e300.myinjector.bili.BiliRestrictionMenu
+import io.github.a13e300.myinjector.bili.BiliPlayRestrictionStore
 import io.github.a13e300.myinjector.bili.biliCommentEmoteMembers
 import io.github.a13e300.myinjector.bili.BiliSubtitles
 import io.github.a13e300.myinjector.bili.BiliSubtitleToolbar
@@ -60,6 +65,7 @@ import java.util.concurrent.ConcurrentHashMap
 
 class BiliHandler : IHook() {
     private val hooks = mutableListOf<Unhook>()
+    private val playRestrictions = BiliPlayRestrictionStore()
     private lateinit var configFile: AtomicFile
     @Volatile var settings = BiliHookConfig()
         private set
@@ -263,7 +269,8 @@ class BiliHandler : IHook() {
     }
 
     private fun hookViewActions(creator: ObfsTableCreator) {
-        val features = listOf(BiliFeature.VIEW_SUBTITLES, BiliFeature.VIEW_COVER, BiliFeature.OPEN_VIDEO_IN_NEW_TASK)
+        val features = listOf(BiliFeature.VIEW_SUBTITLES, BiliFeature.VIEW_COVER,
+            BiliFeature.OPEN_VIDEO_IN_NEW_TASK, BiliFeature.SHOW_ORIGINAL_PLAY_LIMIT)
         val members = runCatching { biliSubtitleMembers(creator) }.onFailure { error ->
             features.forEach { reportError(it, "定位视频操作菜单", error) }
         }.getOrNull() ?: return
@@ -278,8 +285,16 @@ class BiliHandler : IHook() {
                 }
             }
         }.onFailure { reportError(BiliFeature.VIEW_COVER, "安装封面 Hook", it) }.getOrNull()
+        val restrictions = runCatching { BiliRestrictionDialog(classLoader, playRestrictions) }
+            .onFailure { reportError(BiliFeature.SHOW_ORIGINAL_PLAY_LIMIT, "创建播放限制弹窗", it) }.getOrNull()
+        if (restrictions != null) runCatching {
+            BiliRestrictionMenu(classLoader, members, restrictions,
+                { settings.isEnabled(BiliFeature.SHOW_ORIGINAL_PLAY_LIMIT) },
+                { stage, error -> reportError(BiliFeature.SHOW_ORIGINAL_PLAY_LIMIT, stage, error) })
+                .install(creator, hooks)
+        }.onFailure { reportError(BiliFeature.SHOW_ORIGINAL_PLAY_LIMIT, "安装新版播放限制菜单", it) }
         runCatching {
-            BiliSubtitleToolbar(classLoader, members, subtitles, cover,
+            BiliSubtitleToolbar(classLoader, members, subtitles, cover, restrictions,
                 { settings.isEnabled(it) }, ::reportError).install(hooks)
         }.onFailure { error -> features.forEach { reportError(it, "安装视频操作菜单", error) } }
     }
@@ -473,6 +488,17 @@ class BiliHandler : IHook() {
         }.onFailure { reportError(BiliFeature.NEW_TASK_BACKGROUND_PLAY, "安装独立任务后台播放 Hook", it) }
     }
 
+    private fun hookPlayLimit(creator: ObfsTableCreator) {
+        val enabled = { settings.isEnabled(BiliFeature.UNLOCK_PLAY_LIMIT) }
+        val error = { stage: String, error: Throwable -> reportError(BiliFeature.UNLOCK_PLAY_LIMIT, stage, error) }
+        val limit = BiliPlayLimit(classLoader, enabled, playRestrictions) { stage, failure ->
+            error(stage, failure)
+            reportError(BiliFeature.SHOW_ORIGINAL_PLAY_LIMIT, "播放限制数据/$stage", failure)
+        }
+        limit.install(creator, hooks)
+        BiliListenUnlock(limit.proto, enabled, error).install(hooks)
+    }
+
     override fun onHook() {
         readSettings()
         interfaceState = BiliInterfaceState(settings)
@@ -490,6 +516,7 @@ class BiliHandler : IHook() {
             BiliSearchPurify(classLoader, { settings.isEnabled(BiliFeature.PURIFY_SEARCH) },
                 { stage, error -> reportError(BiliFeature.PURIFY_SEARCH, stage, error) }).install(creator, hooks)
             hookNewTaskBackgroundPlay(creator)
+            hookPlayLimit(creator)
             BiliVideoCardTask(classLoader, { settings.isEnabled(BiliFeature.OPEN_VIDEO_IN_NEW_TASK) },
                 { stage, error -> reportError(BiliFeature.OPEN_VIDEO_IN_NEW_TASK, stage, error) })
                 .install(creator, hooks)
