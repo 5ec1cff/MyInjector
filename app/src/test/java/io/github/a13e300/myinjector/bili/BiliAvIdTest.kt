@@ -48,6 +48,39 @@ class BiliAvIdTest {
     }
 
     @Test
+    fun bothModeAddsAnIndependentAvItemAndKeepsTheOriginalBvItem() {
+        data class Item(val text: String, val canCopy: Boolean = true)
+        val scope = BiliAvHeadlineScope { it as BiliVideoId }
+        scope.enter(first, BiliVideoIdMode.BOTH)
+        val bv = Item(first.bvid)
+        val before = Item("统计信息", false)
+        val after = Item("禁止转载", false)
+        scope.addAvItem(bv.text, bv) { bv.copy(text = it) }
+        val unrelated = listOf(before)
+        assertSame(unrelated, scope.items(unrelated))
+        val source = listOf(before, bv, after)
+        val result = scope.items(source) as List<*>
+        assertEquals(listOf(before, Item("AV170001"), bv, after), result)
+        assertSame(bv, result[2])
+        assertEquals(listOf(before, bv, after), source)
+        assertSame(result, scope.items(result))
+        assertEquals(first.bvid, scope.text(first.bvid))
+        scope.leave()
+        assertSame(source, scope.items(source))
+    }
+
+    @Test
+    fun bvModeDoesNotReadOrModifyTheHostId() {
+        val scope = BiliAvHeadlineScope { error("BV mode should not read IDs") }
+        scope.enter(Unit, BiliVideoIdMode.BV)
+        assertEquals(first.bvid, scope.text(first.bvid))
+        scope.addAvItem(first.bvid, first) { error("BV mode should not create AV items") }
+        val list = listOf(first)
+        assertSame(list, scope.items(list))
+        scope.leave()
+    }
+
+    @Test
     fun separateThreadsDoNotShareVideo() {
         val scope = BiliAvHeadlineScope { it as BiliVideoId }
         scope.enter(first)

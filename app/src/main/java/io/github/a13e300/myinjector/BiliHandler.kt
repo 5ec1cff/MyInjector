@@ -8,6 +8,7 @@ import android.util.AtomicFile
 import io.github.a13e300.myinjector.arch.IHook
 import io.github.a13e300.myinjector.arch.ObfsTableCreator
 import io.github.a13e300.myinjector.arch.ObfsInfo
+import io.github.a13e300.myinjector.arch.deoptimize
 import io.github.a13e300.myinjector.arch.call
 import io.github.a13e300.myinjector.arch.getObjS
 import io.github.a13e300.myinjector.arch.hookAllCAfter
@@ -29,6 +30,8 @@ import io.github.a13e300.myinjector.bili.BiliSubtitles
 import io.github.a13e300.myinjector.bili.BiliSubtitleToolbar
 import io.github.a13e300.myinjector.bili.BiliCover
 import io.github.a13e300.myinjector.bili.BiliAvHeadline
+import io.github.a13e300.myinjector.bili.BiliLegacyVideoId
+import io.github.a13e300.myinjector.bili.BiliVideoIdMode
 import io.github.a13e300.myinjector.bili.biliAvHeadlineMembers
 import io.github.a13e300.myinjector.bili.biliAvSelector
 import io.github.a13e300.myinjector.bili.BiliFeature
@@ -174,24 +177,45 @@ class BiliHandler : IHook() {
     }
 
     private fun hookShowAv(creator: ObfsTableCreator) {
+        val legacy = runCatching {
+            BiliLegacyVideoId(classLoader, { settings.videoIdMode },
+                { stage, error -> reportError(BiliFeature.SHOW_AV, stage, error) }).also { it.install(creator, hooks) }
+        }.onFailure { reportError(BiliFeature.SHOW_AV, "安装旧版双编号复制", it) }.getOrNull()
         listOf("com.bilibili.droid.BVCompat", "kntr.base.utils.compat.BVCompat").forEach { name ->
             runCatching {
                 val selector = biliAvSelector(findClass(name))
-                // 两个参数分别是已格式化的 AV 和 BV，直接选用宿主提供的 AV 文案。
+                // 双编号只在旧版标题构建范围内组合，避免改坏分享链接等选择器调用方。
                 hooks += selector.hookBefore { param ->
-                    if (settings.isEnabled(BiliFeature.SHOW_AV)) param.result = param.args[0]
+                    when (settings.videoIdMode) {
+                        BiliVideoIdMode.AV -> param.result = param.args[0]
+                        BiliVideoIdMode.BOTH -> legacy?.select(param.args[0] as String?, param.args[1] as String?)
+                            ?.let { param.result = it }
+                        BiliVideoIdMode.BV -> Unit
+                    }
                 }
                 logI("bili AV selector installed: $selector")
             }.onFailure { reportError(BiliFeature.SHOW_AV, "AV 选择器 ($name)", it) }
         }
         runCatching {
             val headline = BiliAvHeadline(classLoader, biliAvHeadlineMembers(creator))
+            // 标题内的 build 很短，清除调用方已编译的内联代码，保证元信息列表经过 Hook。
+            headline.render.deoptimize()
             hooks += headline.render.hook(before = { param ->
-                runCatching { headline.scope.enter(param.thisObject, settings.isEnabled(BiliFeature.SHOW_AV)) }
+                runCatching { headline.scope.enter(param.thisObject, settings.videoIdMode) }
                     .onFailure { reportError(BiliFeature.SHOW_AV, "读取新版视频 ID", it) }
             }, after = { headline.scope.leave() })
-            hooks += headline.item.hookBefore { param ->
+            hooks += headline.item.hook(before = { param ->
                 param.args[0] = headline.scope.text(param.args[0])
+            }, after = { param ->
+                if (param.throwable == null) runCatching {
+                    headline.scope.addAvItem(param.args[0], param.thisObject) { text ->
+                        headline.item.newInstance(*param.args.copyOf().apply { this[0] = text })
+                    }
+                }.onFailure { reportError(BiliFeature.SHOW_AV, "创建独立 AV 项", it) }
+            })
+            hooks += headline.build.hookAfter { param ->
+                if (param.throwable == null) runCatching { param.result = headline.scope.items(param.result) }
+                    .onFailure { reportError(BiliFeature.SHOW_AV, "插入独立 AV 项", it) }
             }
             logI("bili AV headline installed: ${headline.render}")
         }.onFailure { reportError(BiliFeature.SHOW_AV, "新版标题区显示 AV", it) }

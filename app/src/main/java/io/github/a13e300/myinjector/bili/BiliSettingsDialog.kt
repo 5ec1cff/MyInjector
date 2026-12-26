@@ -38,6 +38,8 @@ internal class BiliSettingsDialog(ctx: Context, private val handler: BiliHandler
 
     override fun settingError(setting: SettingItem): String? {
         val feature = BiliFeature.entries.singleOrNull { it.key == setting.key } ?: return null
+        // 模式项需要先允许打开选项，出错时仍能选择宿主原样显示。
+        if (feature == BiliFeature.SHOW_AV) return null
         return handler.errorReport(feature).takeIf { it.isNotEmpty() }
     }
 
@@ -45,7 +47,10 @@ internal class BiliSettingsDialog(ctx: Context, private val handler: BiliHandler
         settingGroup.action("开关生效方式", "liveHint", "普通功能对新页面和后续操作生效，无需重启；界面版本修改后需要重启哔哩哔哩")
         BiliFeature.entries.groupBy { it.group }.forEach { (title, features) ->
             settingGroup.group(title) {
-                features.forEach { toggle(it.title, it.key, it.summary) }
+                features.forEach {
+                    if (it == BiliFeature.SHOW_AV) action(it.title, it.key, it.summary)
+                    else toggle(it.title, it.key, it.summary)
+                }
             }
         }
         settingGroup.group("界面版本") {
@@ -69,7 +74,9 @@ internal class BiliSettingsDialog(ctx: Context, private val handler: BiliHandler
             return
         }
         val feature = BiliFeature.entries.single { it.key == setting.key }
-        (setting as ToggleSetting).isChecked = handler.settings.isEnabled(feature)
+        if (feature == BiliFeature.SHOW_AV) {
+            setting.summary = "${handler.settings.videoIdMode.title}\n${feature.summary}"
+        } else (setting as ToggleSetting).isChecked = handler.settings.isEnabled(feature)
         if (handler.hasError(feature)) {
             setting.summary = SpannableStringBuilder(setting.summary ?: "")
                 .append("\n")
@@ -87,6 +94,40 @@ internal class BiliSettingsDialog(ctx: Context, private val handler: BiliHandler
     }
 
     override fun onSettingClicked(setting: SettingItem): Boolean {
+        if (setting.key == BiliFeature.SHOW_AV.key) {
+            lateinit var dialog: Dialog
+            val actions = mutableListOf(ModernInjectedDialogAction("取消"))
+            handler.errorReport(BiliFeature.SHOW_AV).takeIf { it.isNotEmpty() }?.let { report ->
+                actions.add(0, ModernInjectedDialogAction("查看错误", dismissAfterClick = false) {
+                    showModernInjectedDialog(context, "视频编号显示 · 错误详情",
+                        modernInjectedScrollContent(context, modernInjectedMessageView(context, report), 0.45f),
+                        listOf(ModernInjectedDialogAction("关闭")))
+                })
+            }
+            dialog = showInjectorComposeDialog(context, setting.title, actions) {
+                Column {
+                    Text("对新页面生效，无需重启。同时显示时，AV 与 BV 分别长按可复制。")
+                    BiliVideoIdMode.entries.forEach { mode ->
+                        Row(
+                            Modifier.fillMaxWidth().selectable(
+                                selected = handler.settings.videoIdMode == mode,
+                                role = Role.RadioButton,
+                                onClick = {
+                                    runCatching { handler.updateSettings(handler.settings.withVideoIdMode(mode)) }
+                                        .onSuccess { loadSetting(setting); dialog.dismiss() }
+                                        .onFailure { Toast.makeText(activityCtx, "保存失败：${it.message}", Toast.LENGTH_LONG).show() }
+                                },
+                            ).padding(vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(selected = handler.settings.videoIdMode == mode, onClick = null)
+                            Text(mode.title, Modifier.padding(start = 12.dp))
+                        }
+                    }
+                }
+            }
+            return true
+        }
         val component = BiliInterfaceComponent.entries.find { it.settingKey == setting.key } ?: return false
         if (!handler.interfaceState.canSelect(component)) return false
         lateinit var dialog: Dialog

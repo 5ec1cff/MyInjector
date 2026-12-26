@@ -34,6 +34,26 @@ class BiliApkCompatibilityTest {
         }
     }
 
+    private fun checkVideoIds(variable: String) {
+        val apk = System.getenv(variable)
+        val library = System.getenv("DEXKIT_HOST_LIBRARY")
+        assumeTrue("Requires $variable and a host DexKit JNI library", apk != null && library != null)
+        System.load(library!!)
+        DexKitBridge.create(apk!!).use { bridge ->
+            val modern = locateBiliAvHeadline(bridge)
+            val render = bridge.getMethodData(modern.getValue("render").descriptor)!!
+            assertTrue(render.invokes.any { it.className.startsWith("kotlin.collections.") && it.methodName == "build" })
+            val legacy = locateBiliLegacyVideoId(bridge)
+            assertEquals(listOf("java.lang.String", "boolean"),
+                bridge.getMethodData(legacy.getValue("copy").descriptor)!!.paramTypeNames)
+            assertEquals("android.content.Context", bridge.getFieldData(legacy.getValue("context").descriptor)!!.typeName)
+            assertEquals("android.widget.TextView", bridge.getMethodData(legacy.getValue("update").descriptor)!!.paramTypeNames[0])
+        }
+    }
+
+    @Test fun locatesDualVideoIdsIn919() = checkVideoIds("BILI_NEW_SHARE_APK")
+    @Test fun locatesDualVideoIdsIn925() = checkVideoIds("BILI_925_APK")
+
     @Test
     fun locatesCoverViewerIn919() {
         val apk = System.getenv("BILI_NEW_SHARE_APK")

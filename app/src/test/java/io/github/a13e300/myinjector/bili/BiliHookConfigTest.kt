@@ -10,22 +10,48 @@ class BiliHookConfigTest {
     @Test
     fun defaultsKeepExistingFeaturesEnabled() {
         val config = BiliHookConfig.readFromJson(JSONObject())
-        assertEquals(BiliFeature.entries.toSet(), config.enabledFeatures)
+        assertEquals(BiliFeature.switches.toSet(), config.enabledFeatures)
         assertEquals(BiliFeature.entries.size, BiliFeature.entries.map { it.key }.toSet().size)
     }
 
     @Test
     fun everySwitchPersistsIndependently() {
-        BiliFeature.entries.forEach { disabled ->
+        BiliFeature.switches.forEach { disabled ->
             val config = BiliHookConfig().withFeature(disabled, false)
             val json = JSONObject(config.toJson().toString())
             assertEquals(BiliFeature.entries.size + 1, json.length())
             assertEquals(config, BiliHookConfig.readFromJson(json))
-            BiliFeature.entries.forEach { feature ->
+            BiliFeature.switches.forEach { feature ->
                 assertEquals(feature != disabled, json.getBoolean(feature.key))
             }
             assertEquals(BiliHookConfig(), config.withFeature(disabled, true))
         }
+    }
+
+    @Test
+    fun videoIdModesPersistWithoutChangingSwitchesOrInterfaceModes() {
+        BiliVideoIdMode.entries.forEach { mode ->
+            val config = BiliHookConfig().withFeature(BiliFeature.VIEW_COVER, false)
+                .withInterfaceMode(BiliInterfaceComponent.VIDEO, BiliInterfaceMode.OLD).withVideoIdMode(mode)
+            val json = JSONObject(config.toJson().toString())
+            assertEquals(mode.key, json.getString("videoIdMode"))
+            assertFalse(json.has("showAv"))
+            assertEquals(config, BiliHookConfig.readFromJson(json))
+            assertEquals(mode != BiliVideoIdMode.BV, config.isEnabled(BiliFeature.SHOW_AV))
+        }
+    }
+
+    @Test
+    fun oldAvSwitchMigratesAndExplicitModeWins() {
+        assertEquals(BiliVideoIdMode.AV, BiliHookConfig.readFromJson(JSONObject()).videoIdMode)
+        for (enabled in listOf(true, false)) {
+            val json = JSONObject().put("showAv", enabled)
+            assertEquals(if (enabled) BiliVideoIdMode.AV else BiliVideoIdMode.BV,
+                BiliHookConfig.readFromJson(json).videoIdMode)
+            json.put("videoIdMode", "avBv")
+            assertEquals(BiliVideoIdMode.BOTH, BiliHookConfig.readFromJson(json).videoIdMode)
+        }
+        assertEquals(BiliVideoIdMode.AV, BiliHookConfig.readFromJson(JSONObject().put("videoIdMode", "future")).videoIdMode)
     }
 
     @Test
@@ -39,7 +65,7 @@ class BiliHookConfigTest {
         assertFalse(config.isEnabled(BiliFeature.VIEW_SUBTITLES))
         assertTrue(config.isEnabled(BiliFeature.VIEW_COVER))
         assertTrue(config.isEnabled(BiliFeature.REMOVE_SPLASH_AD))
-        assertEquals(BiliFeature.entries.size - 1, config.enabledFeatures.size)
+        assertEquals(BiliFeature.switches.size - 1, config.enabledFeatures.size)
     }
 
     @Test
@@ -64,7 +90,7 @@ class BiliHookConfigTest {
                 BiliInterfaceComponent.entries.filter { it != component }.forEach {
                     assertEquals(it.defaultMode, changed.interfaceMode(it))
                 }
-                assertEquals(BiliFeature.entries.toSet(), changed.enabledFeatures)
+                assertEquals(BiliFeature.switches.toSet(), changed.enabledFeatures)
             }
         }
     }

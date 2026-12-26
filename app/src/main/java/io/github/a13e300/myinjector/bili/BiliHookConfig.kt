@@ -7,7 +7,7 @@ enum class BiliFeature(val key: String, val title: String, val summary: String, 
     COPY_COMMENT_LINK("copyCommentLink", "复制评论链接", "评论长按菜单增加复制链接、复制评论内容+链接；保留表情文字并支持 HTML，不请求短链接", "分享与评论"),
     COMMENT_LINK_IN_VIDEO("commentLinkInVideo", "在视频中定位评论", "打开带 #reply 的视频评论链接时保留视频页面，避免进入独立评论页", "分享与评论"),
     SHOW_COMMENT_EMOTE_PACKAGE_ID("showCommentEmotePackageId", "显示评论表情包 ID", "点击评论表情时，在弹窗的表情文本后显示包 ID；下次打开弹窗生效", "分享与评论"),
-    SHOW_AV("showAv", "显示 AV 号", "视频详情用 AV 号替代 BV 号，切换后对新打开的页面生效", "视频工具"),
+    SHOW_AV("videoIdMode", "视频编号显示", "选择 AV/BV、AV 或宿主原样显示；双编号分别可复制，新页面生效，无需重启", "视频工具"),
     REPLACE_STORY_VIDEO("replaceStoryVideo", "替换竖版视频", "带稿件 ID 的 Story 视频使用普通详情页打开，并关闭自动进入 Story；下一次跳转生效", "视频工具"),
     VIEW_SUBTITLES("viewSubtitles", "查看字幕", "视频三点菜单增加字幕弹窗，支持选择文字和复制全部字幕", "视频工具"),
     VIEW_COVER("viewCover", "查看封面", "视频三点菜单增加封面按钮，使用内置图片查看器，支持保存", "视频工具"),
@@ -20,19 +20,35 @@ enum class BiliFeature(val key: String, val title: String, val summary: String, 
     REMOVE_PAUSE_AD("removePauseAd", "移除暂停广告", "阻止暂停时的广告倒计时提示及后续广告", "广告与推广"),
     REMOVE_FREE_DATA_GUIDE("removeFreeDataGuide", "移除免流套餐推广", "保留普通流量警告和已开通免流的状态提示", "广告与推广"),
     REMOVE_CLOUD_TV_OVERLAY("removeCloudTvOverlay", "移除云视听推广角标", "移除视频开头的「云视听小电视」推广", "广告与推广"),
-    REMOVE_SPLASH_AD("removeSplashAd", "移除开屏广告", "处理冷启动和热启动开屏广告", "广告与推广"),
+    REMOVE_SPLASH_AD("removeSplashAd", "移除开屏广告", "处理冷启动和热启动开屏广告", "广告与推广");
+
+    companion object {
+        val switches = entries.filter { it != SHOW_AV }
+    }
+}
+
+enum class BiliVideoIdMode(val key: String, val title: String) {
+    BOTH("avBv", "显示 AV/BV 号"),
+    AV("av", "显示 AV 号"),
+    BV("bv", "显示 BV 号（不修改）"),
 }
 
 /** 默认保持原有功能全部开启，新增或无效的配置项使用默认值。 */
 data class BiliHookConfig(
-    val enabledFeatures: Set<BiliFeature> = BiliFeature.entries.toSet(),
+    val enabledFeatures: Set<BiliFeature> = BiliFeature.switches.toSet(),
     val interfaceVersions: Map<BiliInterfaceComponent, BiliInterfaceMode> =
         BiliInterfaceComponent.entries.associateWith { it.defaultMode },
+    val videoIdMode: BiliVideoIdMode = BiliVideoIdMode.AV,
 ) {
-    fun isEnabled(feature: BiliFeature): Boolean = feature in enabledFeatures
+    fun isEnabled(feature: BiliFeature): Boolean =
+        if (feature == BiliFeature.SHOW_AV) videoIdMode != BiliVideoIdMode.BV else feature in enabledFeatures
 
-    fun withFeature(feature: BiliFeature, enabled: Boolean): BiliHookConfig =
-        copy(enabledFeatures = if (enabled) enabledFeatures + feature else enabledFeatures - feature)
+    fun withFeature(feature: BiliFeature, enabled: Boolean): BiliHookConfig {
+        require(feature != BiliFeature.SHOW_AV) { "视频编号显示应选择模式" }
+        return copy(enabledFeatures = if (enabled) enabledFeatures + feature else enabledFeatures - feature)
+    }
+
+    fun withVideoIdMode(mode: BiliVideoIdMode): BiliHookConfig = copy(videoIdMode = mode)
 
     fun interfaceMode(component: BiliInterfaceComponent): BiliInterfaceMode =
         interfaceVersions[component] ?: component.defaultMode
@@ -41,7 +57,8 @@ data class BiliHookConfig(
         copy(interfaceVersions = interfaceVersions + (component to mode))
 
     fun toJson(): JSONObject = JSONObject().apply {
-        BiliFeature.entries.forEach { put(it.key, isEnabled(it)) }
+        BiliFeature.switches.forEach { put(it.key, isEnabled(it)) }
+        put(BiliFeature.SHOW_AV.key, videoIdMode.key)
         put("interfaceVersions", JSONObject().apply {
             BiliInterfaceComponent.entries.forEach { put(it.key, interfaceMode(it).key) }
         })
@@ -51,13 +68,15 @@ data class BiliHookConfig(
         fun readFromJson(obj: JSONObject): BiliHookConfig {
             val versions = obj.optJSONObject("interfaceVersions")
             return BiliHookConfig(
-                BiliFeature.entries.filterTo(linkedSetOf()) { obj.optBoolean(it.key, true) },
+                BiliFeature.switches.filterTo(linkedSetOf()) { obj.optBoolean(it.key, true) },
                 BiliInterfaceComponent.entries.associateWith { component ->
                     BiliInterfaceMode.entries.find { it.key == versions?.opt(component.key) }
                         ?: if (component == BiliInterfaceComponent.SHARE && !obj.optBoolean("forceNewShare", true)) {
                             BiliInterfaceMode.FOLLOW
                         } else component.defaultMode
                 },
+                BiliVideoIdMode.entries.find { it.key == obj.opt(BiliFeature.SHOW_AV.key) }
+                    ?: if (obj.optBoolean("showAv", true)) BiliVideoIdMode.AV else BiliVideoIdMode.BV,
             )
         }
     }

@@ -37,3 +37,22 @@ internal fun biliAvHeadlineMembers(creator: ObfsTableCreator): Map<String, ObfsI
         creator.create("showAv.$key") { found.getValue(key) }
     }
 }
+
+internal fun locateBiliLegacyVideoId(bridge: DexKitBridge): Map<String, ObfsInfo> {
+    val component = bridge.getClassData("com.bilibili.ship.theseus.ugc.intro.ugcheadline.UgcIntroductionComponent")!!
+    val update = bridge.findMethod { matcher { usingEqStrings("AV%d") } }.single {
+        it.paramTypeNames.take(2) == listOf("android.widget.TextView", component.name) &&
+            it.invokes.any { call -> call.className == "com.bilibili.droid.BVCompat" }
+    }
+    val helper = component.fields.single {
+        it.typeName.startsWith("com.bilibili.ship.theseus.ugc.intro.ugcheadline.UgcHeadlineService\$")
+    }
+    val callback = bridge.getClassData(helper.typeName)!!
+    val copy = callback.methods.single { it.paramTypeNames == listOf("java.lang.String", "boolean") }
+    val service = callback.fields.single {
+        it.typeName == "com.bilibili.ship.theseus.ugc.intro.ugcheadline.UgcHeadlineService"
+    }
+    val context = bridge.getClassData(service.typeName)!!.fields.single { it.typeName == "android.content.Context" }
+    return mapOf("update" to update.toObfsInfo(), "helper" to helper.toObfsInfo(),
+        "copy" to copy.toObfsInfo(), "service" to service.toObfsInfo(), "context" to context.toObfsInfo())
+}
