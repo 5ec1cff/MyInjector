@@ -4,6 +4,7 @@ import io.github.a13e300.myinjector.arch.ObfsInfo
 import io.github.a13e300.myinjector.arch.ObfsTableCreator
 import io.github.a13e300.myinjector.arch.toObfsInfo
 import org.luckypray.dexkit.DexKitBridge
+import org.luckypray.dexkit.result.FieldUsingType
 import java.lang.reflect.Modifier
 
 internal const val BILI_MINE_ITEM = "com.bilibili.lib.homepage.mine.MenuGroup\$Item"
@@ -16,7 +17,11 @@ internal fun locateBiliLegacySettingsEntry(bridge: DexKitBridge): Map<String, Ob
         paramTypes("tv.danmaku.bili.ui.main2.api.AccountMine")
         returnType("void")
     } }.single()
-    val groups = render.declaredClass!!.fields.single { it.typeName == "java.util.List" }
+    // 9.25 新增了其他 List，只选菜单构建方法实际读取的分组列表。
+    val groups = render.usingFields.filter {
+        it.usingType == FieldUsingType.Read && it.field.className == render.className &&
+            it.field.typeName == "java.util.List"
+    }.map { it.field }.distinctBy { it.descriptor }.single()
     val click = bridge.findMethod { matcher {
         paramTypes(BILI_MINE_ITEM)
         returnType("void")
