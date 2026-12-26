@@ -67,6 +67,26 @@ internal fun locateXhsDoubleTapLike(bridge: DexKitBridge): Map<String, MethodDat
     }.sortedBy { it.descriptor }
     check(browserDoubleTaps.size == 4) { "Expected four image browser double tap handlers" }
 
+    val element = bridge.findMethod {
+        matcher {
+            name = "invokeSuspend"
+            usingEqStrings("DoubleTapLikeElement", "DoubleTapLikeVM")
+        }
+    }.singleOrNull()
+    // 9.60.1 改为手势回调直接播放动画并点赞，旧协程回调已移除
+    val dailyElement = bridge.findMethod {
+        matcher {
+            name = "onDoubleTapEvent"
+            paramTypes("android.view.MotionEvent")
+            returnType = "boolean"
+            usingEqStrings("anim/doubleclick/double_click_like_v2.json")
+            usingFields {
+                add { type = "com.xingin.dailyfeed.item.element.engage.DailyCardDoubleTapLikeElement" }
+            }
+        }
+    }.singleOrNull()
+    check(element != null || dailyElement != null) { "No double tap like element handler" }
+
     return mapOf(
         "imageClickType" to imageClickType,
         "videoClickType" to videoClickType,
@@ -77,19 +97,16 @@ internal fun locateXhsDoubleTapLike(bridge: DexKitBridge): Map<String, MethodDat
         "imageBrowser1" to browserDoubleTaps[1],
         "imageBrowser2" to browserDoubleTaps[2],
         "imageBrowser3" to browserDoubleTaps[3],
-        "element" to bridge.findMethod {
-            matcher {
-                name = "invokeSuspend"
-                usingEqStrings("DoubleTapLikeElement", "DoubleTapLikeVM")
-            }
-        }.single(),
         "podcast" to bridge.findMethod {
             matcher {
                 name = "invokeSuspend"
                 usingEqStrings("PodcastDoubleTapLikeAnimPlayer", "PodcastItemPage")
             }
         }.single(),
-    )
+    ) + buildMap {
+        element?.let { put("element", it) }
+        dailyElement?.let { put("dailyElement", it) }
+    }
 }
 
 internal fun locateXhsVideoDoubleTapSources(bridge: DexKitBridge, clickType: String): List<MethodData> =
@@ -143,10 +160,12 @@ class DisableDoubleTapLike : MyDynHook("disableDoubleTapLike") {
             method(key).hookConstantIf(false, ::isEnabled)
         }
 
-        // 新版笔记用协程处理双击，正常结束回调，不进入动画和点赞逻辑
+        // 两代笔记分别用协程和手势回调处理双击
         val unit = findClass("kotlin.Unit").getObjS("INSTANCE")
-        for (key in listOf("element", "podcast")) {
-            method(key).hookConstantIf(unit, ::isEnabled)
+        method("podcast").hookConstantIf(unit, ::isEnabled)
+        for (key in targets.keys.filter { it == "element" || it == "dailyElement" }) {
+            if (key == "dailyElement") method(key).hookConstantIf(false, ::isEnabled)
+            else method(key).hookConstantIf(unit, ::isEnabled)
         }
     }
 }
