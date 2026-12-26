@@ -121,8 +121,11 @@ class SettingsActivity : androidx.activity.ComponentActivity() {
                         App.settings.putBoolean(item.key, checked)
                     },
                     onEdit = { item ->
-                        if (item.key == "clipboardWhitelistPackages") showClipboardWhitelistDialog(item)
-                        else showTextEditor(item)
+                        when (item.key) {
+                            "clipboardWhitelistPackages" -> showClipboardWhitelistDialog(item)
+                            "freeformWindowLimit" -> showFreeformWindowLimitEditor(item)
+                            else -> showTextEditor(item)
+                        }
                     },
                     onAction = ::handleAction,
                     onClose = ::finish,
@@ -136,6 +139,42 @@ class SettingsActivity : androidx.activity.ComponentActivity() {
         App.settings.removeListener(syncListener)
         xposedServiceListener?.let(App::removeServiceStateListener)
         super.onDestroy()
+    }
+
+    private fun showFreeformWindowLimitEditor(item: SettingsItemSpec.Text) {
+        val input = EditText(this).apply {
+            inputType = InputType.TYPE_CLASS_NUMBER
+            isSingleLine = true
+            hint = "0：跟随系统"
+            setText(prefs.getString(item.key, "0"))
+            setSelection(text.length)
+            setTextColor(palette.title)
+            setHintTextColor(palette.summary)
+            setTextSizeDp(16f)
+            setPadding(dp(16), dp(10), dp(16), dp(10))
+            background = roundedBackground(
+                if (palette.isLight) Color.rgb(244, 247, 251) else palette.button, 18,
+            )
+        }
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            item.helpText?.let { addView(textEditorHelpCard(it), matchWidthLayoutParams(bottom = 12)) }
+            addView(input, matchWidthLayoutParams())
+        }
+        showModernDialog(item.title, content, listOf(
+            ModernDialogAction("取消"),
+            ModernDialogAction("保存", emphasized = true, onClickWithRes = {
+                val text = input.text.toString().trim()
+                val limit = if (text.isEmpty()) 0 else text.toIntOrNull()
+                if (limit == null || limit < 0) {
+                    input.error = "请输入 0 或正整数"
+                    false
+                } else {
+                    App.settings.putString(item.key, limit.toString())
+                    true
+                }
+            }),
+        ))
     }
 
     private fun showTextEditor(item: SettingsItemSpec.Text) {

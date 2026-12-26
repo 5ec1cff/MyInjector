@@ -4,6 +4,14 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class HookConfigsTest {
+    @Test fun freeformLimitParsesManualInputAndRestoresSystemDefault() {
+        fun limit(value: String) = HookConfigs.system(ConfigValues(mapOf("freeformWindowLimit" to value)))
+            .freeformWindowLimit
+        assertEquals(0, HookConfigs.system(ConfigValues(emptyMap<String, Any>())).freeformWindowLimit)
+        assertEquals(4, limit(" 4 "))
+        assertEquals(12, limit("12"))
+        listOf("", "0", "-1", "1.5", "abc", "2147483648").forEach { assertEquals(0, limit(it)) }
+    }
     @Test fun marketDefaultsEnabledAndHonorsRemoteOptOut() {
         assertTrue(HookConfigs.market(ConfigValues(emptyMap<String, Any>())).removeSplashAd)
         assertFalse(HookConfigs.market(ConfigValues(mapOf("marketRemoveSplashAd" to false))).removeSplashAd)

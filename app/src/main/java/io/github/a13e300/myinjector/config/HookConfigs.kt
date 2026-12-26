@@ -139,6 +139,8 @@ object HookConfigs {
             )
             .setForceNewTaskDebug(prefs.getBoolean("forceNewTaskDebug", false))
             .setFixHyperOS4GreezeFCMRestrict(prefs.getBoolean("fixHyperOS4GreezeFCMRestrict", false))
+            .setFreeformWindowLimit(prefs.getString("freeformWindowLimit", "0").trim()
+                .toIntOrNull()?.takeIf { it > 0 } ?: 0)
             .build()
     }
 

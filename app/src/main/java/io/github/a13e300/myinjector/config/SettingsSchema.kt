@@ -21,6 +21,7 @@ object SettingsSchema {
             "bypassShellDexOptRestriction" to false,
             "fixHyperOSAvoidMoveToFront" to false,
             "fixHyperOS4GreezeFCMRestrict" to false,
+            "freeformWindowLimit" to "0",
         ),
         "systemui" to linkedMapOf<String, Any>(
             "showNotificationDetail" to false,

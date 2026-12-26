@@ -37,6 +37,7 @@ internal fun moduleSettingsSections(): List<SettingsSectionSpec> = listOf(
         SettingsItemSpec.Switch("system", "bypassShellDexOptRestriction", "绕过 pm compile 限制", "绕过小米低版本的 pm compile 命令限制（允许强制编译）", false),
         SettingsItemSpec.Switch("system", "fixHyperOSAvoidMoveToFront", "修复 avoidMoveToFront", "修复 HyperOS 下快捷方式 App 拉起其他 App 后阻止该 App 拉起自身 Activity 的问题", false),
         SettingsItemSpec.Switch("system", "fixHyperOS4GreezeFCMRestrict", "修复 HyperOS4 下的 GMS FCM 拉起", "修复 HyperOS4 下的省电策略属于智能省电的应用无法被 GMS FCM 拉起的问题", false),
+        SettingsItemSpec.Text("system", "freeformWindowLimit", "小窗数量上限（小米）", "输入正整数，0 或留空跟随系统；保存后用于后续窗口判断", "普通、迷你和贴边小窗共用总上限，游戏也按此总数判断。降低上限不会主动关闭现有窗口；其他启动入口的数量检查和提示暂未修改。"),
     )),
     SettingsSectionSpec("systemui", "系统界面", listOf(
         SettingsItemSpec.Switch("systemui", "freeformOpacity", "小窗透明", "在小米小窗的三点菜单下调节不透明度，仅对本次小窗有效；贴边时保留原效果，转为全屏或分屏后重置", false),

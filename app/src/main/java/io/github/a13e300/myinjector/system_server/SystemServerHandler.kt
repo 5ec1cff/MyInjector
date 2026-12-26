@@ -72,6 +72,7 @@ class SystemServerHandler : IHook() {
         }
     }
     private val miuiHomeRuntime = MiuiHomeRuntime()
+    private val freeformWindowLimit = FreeformWindowLimitHook { config.freeformWindowLimit }
 
     override fun onHook() {
         logI("hook system")
@@ -91,11 +92,13 @@ class SystemServerHandler : IHook() {
             hooksReady = true
         }
         subHook(miuiHomeRuntime)
+        subHook(freeformWindowLimit)
     }
 
     override fun onUnhook(): Boolean {
         remoteConfig.close()
         miuiHomeRuntime.onUnhook()
+        freeformWindowLimit.onUnhook()
         synchronized(configLock) {
             hooksReady = false
             setXSpace(false)
