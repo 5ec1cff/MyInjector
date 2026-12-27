@@ -24,6 +24,8 @@ import io.github.a13e300.myinjector.douyin.DouyinOriginalDownload
 import io.github.a13e300.myinjector.douyin.DouyinShare
 import io.github.a13e300.myinjector.douyin.DouyinVideoSize
 import io.github.a13e300.myinjector.douyin.DouyinPhotoAudio
+import io.github.a13e300.myinjector.douyin.DouyinBackgroundPlay
+import io.github.a13e300.myinjector.douyin.DouyinBackgroundPlayLabel
 import io.github.a13e300.myinjector.douyin.DouyinFeature
 import io.github.a13e300.myinjector.douyin.DouyinHookConfig
 import io.github.a13e300.myinjector.douyin.DouyinSettingsDialog
@@ -77,6 +79,12 @@ internal class DouyinHandler : DynHookManager<DouyinHookConfig>() {
         }
         install(DouyinFeature.PHOTO_AUDIO) { enabled, report ->
             DouyinPhotoAudio.install(classLoader, loadPackageParam.appInfo, enabled, report)
+        }
+        install(DouyinFeature.BACKGROUND_PLAY) { enabled, report ->
+            DouyinBackgroundPlay.install(classLoader, loadPackageParam.appInfo, enabled, report)
+        }
+        install(DouyinFeature.BACKGROUND_PLAY_LABEL) { enabled, report ->
+            DouyinBackgroundPlayLabel.install(classLoader, loadPackageParam.appInfo, enabled, report)
         }
     }
 

@@ -17,6 +17,10 @@ internal enum class DouyinFeature(val key: String, val title: String, val summar
         "开启无水印保存时，在长按和分享菜单的保存按钮显示播放源大小；大小缺失时不显示，不联网探测"),
     PHOTO_AUDIO("savePhotoAudio", "保存图文音频",
         "图文长按菜单增加保存音频、查看音乐详情和所属账号主页；音频源文件保存到 Music/Douyin"),
+    BACKGROUND_PLAY("allowAllVideoBackgroundPlay", "允许所有视频后台播放",
+        "解除视频作品的后台播放限制，仍由抖音的后台播放开关控制"),
+    BACKGROUND_PLAY_LABEL("showOriginalBackgroundPlay", "显示原始后台播放状态",
+        "在作者声明栏显示「可后台播放」或「不可后台播放」，保留原有声明"),
 }
 
 internal data class DouyinHookConfig(

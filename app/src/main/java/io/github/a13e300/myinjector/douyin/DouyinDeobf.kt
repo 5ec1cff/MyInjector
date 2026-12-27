@@ -77,6 +77,60 @@ internal fun locateDouyinDownloadPermission(bridge: DexKitBridge): ObfsInfo = br
     }
 }.single().toObfsInfo()
 
+internal fun locateDouyinBackgroundPlay(bridge: DexKitBridge): Map<String, ObfsInfo> {
+    val enable = bridge.findMethod {
+        matcher {
+            paramTypes("com.ss.android.ugc.aweme.feed.model.Aweme")
+            returnType("boolean")
+            usingEqStrings("BgPlayFilterHelper", "shouldEnableBackgroundPlay(): enableBgPlay=")
+        }
+    }.single()
+    val filters = enable.invokes.distinctBy { it.descriptor }.filter {
+        Modifier.isStatic(it.modifiers) && it.className == enable.className &&
+            it.paramTypeNames == enable.paramTypeNames && it.returnTypeName == "boolean"
+    }
+    val copyright = filters.single { method ->
+        method.usingFields.any {
+            it.usingType == FieldUsingType.Read &&
+                it.field.className == "com.ss.android.ugc.aweme.feed.model.AwemeStatus"
+        }
+    }
+    val video = filters.single { it.descriptor != copyright.descriptor }
+    return mapOf("enable" to enable.toObfsInfo(), "copyright" to copyright.toObfsInfo(),
+        "video" to video.toObfsInfo())
+}
+
+internal fun locateDouyinBackgroundPlayLabel(bridge: DexKitBridge): Map<String, ObfsInfo> {
+    val presenter = bridge.findMethod {
+        matcher {
+            declaredClass("com.ss.android.ugc.aweme.feed.quick.presenter.FeedReportWarnPresenter")
+            name("onBindSafe")
+            paramTypes("com.ss.android.ugc.aweme.kiwi.model.QModel")
+        }
+    }.single()
+    val finish = presenter.invokes.distinctBy { it.descriptor }.single {
+        Modifier.isStatic(it.modifiers) && it.returnTypeName == "void" && it.paramTypeNames == listOf(
+            "com.ss.android.ugc.aweme.feed.model.Aweme", "java.lang.String", "android.widget.LinearLayout",
+            "android.view.View\$OnClickListener", "java.lang.Runnable")
+    }
+    val reset = presenter.invokes.distinctBy { it.descriptor }.single {
+        it.className == finish.className && it.returnTypeName == "void" &&
+            it.paramTypeNames == listOf("android.widget.LinearLayout")
+    }
+    val companion = presenter.usingFields.map { it.field }.distinctBy { it.descriptor }.single {
+        it.className == presenter.className && it.name == "Companion"
+    }.typeName
+    val visible = presenter.invokes.distinctBy { it.descriptor }.single {
+        it.className == companion && Modifier.isStatic(it.modifiers) && it.returnTypeName == "boolean" &&
+            it.paramTypeNames == listOf("com.ss.android.ugc.aweme.feed.model.VideoItemParams")
+    }
+    val component = finish.callers.distinctBy { it.descriptor }.single { method ->
+        method.declaredClass!!.interfaces.any { it.name == "com.ss.android.ugc.aweme.kiwi.flux.IComponent" }
+    }
+    return mapOf("presenter" to presenter.toObfsInfo(), "component" to component.toObfsInfo(),
+        "finish" to finish.toObfsInfo(), "reset" to reset.toObfsInfo(), "visible" to visible.toObfsInfo())
+}
+
 internal fun locateDouyinOwnPost(bridge: DexKitBridge): ObfsInfo = bridge.findMethod {
     matcher {
         declaredClass("com.ss.android.ugc.aweme.feed.long_press_panel.modules.business.homepage.LppDownloadModule")
