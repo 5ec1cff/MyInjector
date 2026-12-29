@@ -7,7 +7,7 @@ import android.view.ContextThemeWrapper
 import io.github.a13e300.myinjector.R
 
 /**
- * 模块资源来自未创建 Application 的 LoadedApk；窗口与运行期回调必须使用宿主。
+ * 模块资源由独立配置 Context 的 loader 提供；窗口与运行期回调必须使用宿主。
  * ContextWrapper 的注册方法直接转发到 base，因此只覆盖 getApplicationContext 不够。
  */
 internal class InjectedDialogContext(

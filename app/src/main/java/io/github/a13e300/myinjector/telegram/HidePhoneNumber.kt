@@ -345,7 +345,7 @@ class HidePhoneNumber : MyDynHook("hidePhoneNumber") {
             if (param.args[1] != phoneRow && param.args[1] != numberRow) return@hookAfter
             val cell = holderItemViewField.get(param.args[0]) as View
             val ctx = cell.context
-            ctx.addModuleAssets(Entry.modulePath)
+            ctx.addModuleAssets()
             val tv = textDetailCellTextViewField.get(cell) as TextView
             val phoneNumber = tv.text
             val phoneHidden = locale.string("PhoneHidden", TelegramResources.table.id("string", "PhoneHidden"))

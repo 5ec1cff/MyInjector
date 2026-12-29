@@ -17,6 +17,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.ListView
 import androidx.annotation.LayoutRes
+import io.github.a13e300.myinjector.Entry
 import kotlin.system.exitProcess
 
 
@@ -41,9 +42,11 @@ fun Float.sp2px(resources: Resources) =
 fun Int.dp2px(resources: Resources) = toFloat().dp2px(resources)
 fun Int.sp2px(resources: Resources) = toFloat().sp2px(resources)
 
-fun Context.addModuleAssets(path: String) {
-    resources.assets.call("addAssetPath", path)
+fun Context.addModuleAssets() {
+    Entry.moduleResources.addToHost(this)
 }
+
+fun Context.createModuleContext(): Context = Entry.moduleResources.createContext(this)
 
 @Suppress("deprecation")
 fun <T : Parcelable> Intent.getParcelableExtraCompat(key: String, clz: Class<T>): T? =
@@ -100,10 +103,3 @@ fun ViewGroup.containsClass(clazz: Class<*>): Boolean {
 
 fun currentApplication(): Application =
     ActivityThread.currentActivityThread().application
-
-@Suppress("DEPRECATION")
-fun newModuleResource(path: String): Resources {
-    val assetManager = hidden.android.content.res.AssetManager()
-    assetManager.addAssetPath(path)
-    return Resources(assetManager as AssetManager, null, null)
-}

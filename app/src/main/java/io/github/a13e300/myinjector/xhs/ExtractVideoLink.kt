@@ -5,7 +5,6 @@ import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.content.pm.ApplicationInfo
 import android.content.res.Configuration
 import android.graphics.PixelFormat
 import android.view.Gravity
@@ -16,11 +15,10 @@ import android.view.ViewConfiguration
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.LinearLayout
-import io.github.a13e300.myinjector.BuildConfig
-import io.github.a13e300.myinjector.Entry
 import io.github.a13e300.myinjector.R
 import io.github.a13e300.myinjector.arch.FindObjectConfiguration
 import io.github.a13e300.myinjector.arch.call
+import io.github.a13e300.myinjector.arch.createModuleContext
 import io.github.a13e300.myinjector.arch.dp2px
 import io.github.a13e300.myinjector.arch.extraField
 import io.github.a13e300.myinjector.arch.findBaseActivity
@@ -233,19 +231,8 @@ class ExtractVideoLink : MyDynHook("extractVideoLink") {
             logD("attachedToWindow $activity")
             if (activity.javaClass !== detailFeedActivity) return@hookAllAfter
             var floatingWindow by extraField<FloatingWindow?>(activity, "floatingWindow", null)
-            floatingWindow = FloatingWindow(
-                activity, activity.call(
-                    "createApplicationContext",
-                    ApplicationInfo(activity.applicationInfo).apply {
-                        packageName = BuildConfig.APPLICATION_ID
-                        sourceDir = Entry.modulePath
-                        publicSourceDir = Entry.modulePath
-                        splitSourceDirs = null
-                        splitPublicSourceDirs = null
-                        splitNames = null
-                    }, 0
-                ) as Context
-            ).apply { addToWindow() }
+            floatingWindow = FloatingWindow(activity, activity.createModuleContext())
+                .apply { addToWindow() }
         }
 
         decorViewClass.hookAllAfter("onDetachedFromWindow") { param ->

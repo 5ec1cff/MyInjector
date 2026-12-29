@@ -277,7 +277,7 @@ class MIUISecurityCenterHandler : IHook() {
             )
         initView.hookAfter { param ->
             val ctx = param.thisObject as Activity
-            ctx.addModuleAssets(Entry.modulePath)
+            ctx.addModuleAssets()
             val pkgName = ctx.packageName
             val idAmDetailAs = ctx.resources.getIdentifier("am_detail_as", "id", pkgName)
             val drawableAmCardBgSelector =

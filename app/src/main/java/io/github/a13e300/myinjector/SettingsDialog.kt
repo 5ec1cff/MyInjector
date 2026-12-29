@@ -6,7 +6,6 @@ import android.content.Context
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
-import android.content.pm.ApplicationInfo
 import android.content.res.Resources
 import android.os.Bundle
 import io.github.a13e300.myinjector.arch.*
@@ -20,17 +19,7 @@ import io.github.a13e300.myinjector.ui.showInjectorComposeDialog
 import io.github.a13e300.myinjector.ui.settings.*
 
 abstract class SettingDialog(val activityCtx: Context) {
-    private val appCtx = (activityCtx.call(
-        "createApplicationContext",
-        ApplicationInfo(activityCtx.applicationInfo).apply {
-            packageName = BuildConfig.APPLICATION_ID
-            sourceDir = Entry.modulePath
-            publicSourceDir = Entry.modulePath
-            splitSourceDirs = null
-            splitPublicSourceDirs = null
-            splitNames = null
-        }, 0
-    ) as Context).createConfigurationContext(activityCtx.resources.configuration)
+    private val appCtx = activityCtx.createModuleContext()
     val context: Context = InjectedDialogContext(appCtx, activityCtx.findBaseActivity())
 
     protected lateinit var settingGroup: SettingsGroup
@@ -43,6 +32,7 @@ abstract class SettingDialog(val activityCtx: Context) {
     protected open fun settingError(setting: SettingItem): String? = null
 
     fun show() {
+        val restartLabel = if (Entry.moduleResources.isUpdateAvailable) "重启（可更新）" else "重启"
         try {
             val activity = activityCtx.findBaseActivity()
             settingGroup = SettingsGroup()
@@ -53,7 +43,7 @@ abstract class SettingDialog(val activityCtx: Context) {
             }
             val actions = mutableListOf(
                 ModernInjectedDialogAction("返回"),
-                ModernInjectedDialogAction("重启") { restartApplication(activity) },
+                ModernInjectedDialogAction(restartLabel) { restartApplication(activity) },
             )
             onConfigureActions(actions)
             showInjectorComposeDialog(context, dialogTitle, actions) {
@@ -75,7 +65,7 @@ abstract class SettingDialog(val activityCtx: Context) {
             showModernInjectedDialog(
                 activityCtx, "需要重启",
                 modernInjectedMessageView(activityCtx, "由于加载资源失败，需要重启应用以显示设置界面。"),
-                listOf(ModernInjectedDialogAction("重启") { restartApplication(activityCtx.findBaseActivity()) }),
+                listOf(ModernInjectedDialogAction(restartLabel) { restartApplication(activityCtx.findBaseActivity()) }),
             )
         }
     }

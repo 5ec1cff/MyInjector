@@ -8,6 +8,7 @@ import android.os.Bundle
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
+import io.github.a13e300.myinjector.arch.ModuleResources
 import io.github.a13e300.myinjector.ui.settings.*
 import io.github.a13e300.myinjector.showSettingError
 
@@ -33,7 +34,7 @@ class DialogTestActivity : Activity() {
         val host = this
         val resourcePackage = intent.getStringExtra("resource_context_package")
         val resourceContext = if (resourcePackage != null) {
-            // 仅加载外部包资源，不创建它的 Application，与注入时的 LoadedApk 条件一致。
+            // 保留外部资源 Context 没有 Application 时的回归场景。
             val packageContext = createPackageContext(resourcePackage, 0)
                 .createConfigurationContext(resources.configuration)
             check(packageContext.applicationContext == null) { "回归用资源 Context 必须没有 Application" }
@@ -42,7 +43,7 @@ class DialogTestActivity : Activity() {
                 override fun getAssets() = host.assets
                 override fun getTheme() = host.theme
             }
-        } else applicationContext.createConfigurationContext(resources.configuration)
+        } else ModuleResources(applicationInfo.sourceDir).createContext(this)
         val dialogContext = InjectedDialogContext(resourceContext, host)
         check(dialogContext.applicationContext === application)
         check(dialogContext.resources === resourceContext.resources)

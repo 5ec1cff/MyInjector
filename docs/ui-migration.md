@@ -17,7 +17,7 @@
 
 ## 实现与功能对照
 
-- `InjectorTheme`：MaterialExpressiveTheme、系统动态配色、Android 8–11 的紫色回退色板，以及系统明暗模式和字体缩放。
+- `InjectorTheme`：MaterialExpressiveTheme、系统动态配色、Android 11 的紫色回退色板，以及系统明暗模式和字体缩放。
 - `SettingsApp`：Navigation 3 保存页面栈；首页显示系统框架、系统界面、小米桌面与已安装的受支持应用，应用入口仍发送原来的 SHOW_SETTINGS Intent。
 - `SettingsCatalog`：原模块页面的 25 个配置／操作键、默认值及规则帮助均保留，移除 Preference XML。
 - `SettingsModel` / `InjectedSettingsPanel`：Telegram 42 项、小红书 7 项、浏览器 2 项设置／操作，保留分组、搜索高亮、业务拒绝写入回滚和从属开关联动。沿用各宿主原来的持久化回调。

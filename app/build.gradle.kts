@@ -63,7 +63,7 @@ android {
 
     defaultConfig {
         applicationId = "io.github.a13e300.myinjector"
-        minSdk = 26
+        minSdk = 30
         targetSdk = 37
         versionCode = 1
         versionName = "$gitCommitCount-$gitCommitHash"

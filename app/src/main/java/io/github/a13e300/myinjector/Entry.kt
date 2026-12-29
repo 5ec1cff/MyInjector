@@ -3,7 +3,7 @@ package io.github.a13e300.myinjector
 import android.content.pm.ApplicationInfo
 import android.content.res.Resources
 import io.github.a13e300.myinjector.arch.IHook
-import io.github.a13e300.myinjector.arch.newModuleResource
+import io.github.a13e300.myinjector.arch.ModuleResources
 import io.github.a13e300.myinjector.bridge.LoadPackageParam
 import io.github.a13e300.myinjector.system_server.SystemServerHandler
 import io.github.a13e300.myinjector.telegram.TelegramHandler
@@ -13,9 +13,9 @@ import io.github.libxposed.api.XposedModuleInterface
 
 class Entry : XposedModule() {
     companion object {
-        lateinit var modulePath: String
+        internal lateinit var moduleResources: ModuleResources
         val moduleRes: Resources by lazy {
-            newModuleResource(modulePath)
+            moduleResources.createResources()
         }
         lateinit var instance: Entry
     }
@@ -23,8 +23,12 @@ class Entry : XposedModule() {
     private lateinit var processName: String
 
     override fun onModuleLoaded(param: XposedModuleInterface.ModuleLoadedParam) {
+        initModule(param)
+    }
+
+    private fun initModule(param: XposedModuleInterface.ModuleLoadedParam) {
         instance = this
-        modulePath = moduleApplicationInfo.sourceDir
+        moduleResources = ModuleResources(moduleApplicationInfo.sourceDir)
         processName = param.processName
     }
 
@@ -109,6 +113,7 @@ class Entry : XposedModule() {
     override fun onHotReloading(param: XposedModuleInterface.HotReloadingParam): Boolean {
         logD("unhooking ...")
         if (handler?.onUnhook() != false) {
+            moduleResources.removeFromHosts()
             param.setSavedInstanceState(savedInstance)
             logD("allowed to unload")
             return true
@@ -118,7 +123,7 @@ class Entry : XposedModule() {
     }
 
     override fun onHotReloaded(param: XposedModuleInterface.HotReloadedParam) {
-        instance = this
+        initModule(param)
         super.onHotReloaded(param)
         logD("hotReloaded")
         val savedState = param.savedInstanceState as? Array<Any?>

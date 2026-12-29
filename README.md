@@ -2,6 +2,8 @@
 
 自用 Xposed 模块
 
+最低支持 Android 11（API 30）。模块资源通过 fd 加载，更新后的旧进程仍可使用配套资源，详见[资源加载说明](docs/module-resources.md)。
+
 模块首页可按已安装应用请求开启或关闭作用域；系统组件在二级页面管理。
 包含应用内设置的应用提供独立入口，详见[作用域管理](docs/scope-management.md)。
 
