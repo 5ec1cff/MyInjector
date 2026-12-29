@@ -47,6 +47,7 @@ Release 编译通过，用户已验证设置入口可用。
 | copyCommentLink | 评论菜单复制直达链接或评论内容+链接，支持纯文本和 HTML | 下一次打开评论菜单 |
 | commentLinkInVideo | 视频评论链接在视频页内定位 | 下一次处理评论链接跳转 |
 | showCommentEmotePackageId | [评论表情弹窗显示包 ID](bilibili-comment-emote.md) | 下一次打开表情预览弹窗 |
+| fixClipboardJump | [修复新版剪贴板自动跳转不遵守宿主开关](bilibili-clipboard-jump.md) | 后续自动跳转，无需重启 |
 | videoIdMode | [视频编号显示](bilibili-show-av.md)：AV/BV、AV、BV（宿主原样）；双编号分别可复制，兼容旧 showAv 配置 | 新页面或后续标题渲染 |
 | replaceStoryVideo | 替换竖版视频为普通详情页，关闭自动进入 Story | 下一次路由跳转或读取自动 Story 配置 |
 | viewSubtitles | 视频菜单查看字幕 | 下一次构建视频菜单 |

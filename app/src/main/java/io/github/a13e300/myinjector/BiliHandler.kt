@@ -20,6 +20,7 @@ import io.github.a13e300.myinjector.arch.hook
 import io.github.a13e300.myinjector.bili.BiliCommentLink
 import io.github.a13e300.myinjector.bili.BiliCommentRoute
 import io.github.a13e300.myinjector.bili.BiliCommentEmote
+import io.github.a13e300.myinjector.bili.BiliClipboardJump
 import io.github.a13e300.myinjector.bili.BiliPlayLimit
 import io.github.a13e300.myinjector.bili.BiliListenUnlock
 import io.github.a13e300.myinjector.bili.BiliRestrictionDialog
@@ -536,6 +537,8 @@ class BiliHandler : IHook() {
             }.install(creator, hooks)
             BiliSettingsEntry(classLoader, { BiliSettingsDialog(it, this).show() },
                 { stage, error -> reportError(null, stage, error) }).install(creator, hooks)
+            BiliClipboardJump(classLoader, { settings.isEnabled(BiliFeature.FIX_CLIPBOARD_JUMP) },
+                { stage, error -> reportError(BiliFeature.FIX_CLIPBOARD_JUMP, stage, error) }).install(creator, hooks)
             hookReplaceStoryVideo()
             BiliSearchPurify(classLoader, { settings.isEnabled(BiliFeature.PURIFY_SEARCH) },
                 { stage, error -> reportError(BiliFeature.PURIFY_SEARCH, stage, error) }).install(creator, hooks)
