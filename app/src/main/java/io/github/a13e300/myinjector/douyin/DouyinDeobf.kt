@@ -15,6 +15,28 @@ internal fun locateDouyinEmojiDetail(bridge: DexKitBridge): ObfsInfo = bridge.fi
     }
 }.single().toObfsInfo()
 
+internal fun locateDouyinEmojiImageLoader(bridge: DexKitBridge): Map<String, ObfsInfo> {
+    val create = bridge.findMethod {
+        matcher {
+            declaredClass("com.ss.android.ugc.aweme.comment.ui.ImageDetailActivity")
+            name("onCreate")
+            paramTypes("android.os.Bundle")
+        }
+    }.single()
+    val load = create.invokes.distinctBy { it.descriptor }.single { method ->
+        Modifier.isStatic(method.modifiers) && method.returnTypeName == "void" &&
+            method.paramTypeNames.size == 1 && method.paramTypeNames[0].startsWith("X.") &&
+            bridge.getClassData(method.paramTypeNames.single())!!.fields.any {
+                it.typeName == "com.ss.android.ugc.aweme.base.model.UrlModel"
+            }
+    }
+    val animate = create.usingFields.single {
+        it.usingType == FieldUsingType.Write && it.field.className == load.paramTypeNames.single() &&
+            it.field.typeName == "boolean"
+    }.field
+    return mapOf("load" to load.toObfsInfo(), "animate" to animate.toObfsInfo())
+}
+
 internal fun locateDouyinImageDownload(bridge: DexKitBridge, downloadField: String): ObfsInfo = bridge.findMethod {
     matcher {
         declaredClass("com.ss.android.ugc.aweme.comment.model.CommentImageStruct")

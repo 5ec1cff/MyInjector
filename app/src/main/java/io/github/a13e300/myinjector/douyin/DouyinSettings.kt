@@ -4,7 +4,7 @@ import org.json.JSONObject
 
 internal enum class DouyinFeature(val key: String, val title: String, val summary: String) {
     COMMENT_EMOJI("openStickerAsImage", "用图片方式打开评论表情",
-        "使用普通图片预览评论表情，支持查看动图，并直接保存 HEIF、GIF 等原文件"),
+        "全屏预览评论表情而不暂停视频，支持查看动图，并直接保存 HEIF、GIF 等原文件"),
     COMMENT_ORIGINAL("saveOriginalCommentImage", "保存无水印评论原图",
         "普通评论图片使用 origin_url 保存"),
     BETTER_SHARE("betterShare", "增强分享",

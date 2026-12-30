@@ -1,24 +1,16 @@
 package io.github.a13e300.myinjector
 
-import android.app.Activity
 import android.content.Context
 import android.content.Intent
-import android.graphics.Color
-import android.graphics.drawable.GradientDrawable
 import android.net.Uri
-import android.os.Bundle
 import android.util.Log
-import android.view.Gravity
-import android.widget.FrameLayout
-import android.widget.TextView
 import io.github.a13e300.myinjector.arch.DynHookManager
 import io.github.a13e300.myinjector.arch.ObfsTableCreator
 import io.github.a13e300.myinjector.arch.findBaseActivityOrNull
 import io.github.a13e300.myinjector.arch.hookAfter
 import io.github.a13e300.myinjector.arch.hookAllBefore
 import io.github.a13e300.myinjector.arch.hookBefore
-import io.github.a13e300.myinjector.douyin.DouyinImageSave
-import io.github.a13e300.myinjector.douyin.DouyinImageSource
+import io.github.a13e300.myinjector.douyin.DouyinEmojiPreview
 import io.github.a13e300.myinjector.douyin.DouyinForceSave
 import io.github.a13e300.myinjector.douyin.DouyinOriginalDownload
 import io.github.a13e300.myinjector.douyin.DouyinShare
@@ -32,7 +24,6 @@ import io.github.a13e300.myinjector.douyin.DouyinSettingsDialog
 import io.github.a13e300.myinjector.douyin.DouyinSettingsEntry
 import io.github.a13e300.myinjector.douyin.locateDouyinEmojiDetail
 import io.github.a13e300.myinjector.douyin.locateDouyinImageDownload
-import java.io.Serializable
 import java.io.InputStream
 import java.io.OutputStream
 import java.lang.reflect.Field
@@ -111,10 +102,10 @@ internal class DouyinHandler : DynHookManager<DouyinHookConfig>() {
 
     private fun installCommentEmoji() {
         val emojiClass = findClass("com.ss.android.ugc.aweme.emoji.model.Emoji")
-        val imageClass = findClass("com.ss.android.ugc.aweme.comment.model.CommentImageStruct")
         val urlClass = findClass("com.ss.android.ugc.aweme.base.model.UrlModel")
-        val activityClass = findClass("com.ss.android.ugc.aweme.comment.ui.ImageDetailActivity")
-        val imageSource = DouyinImageSource()
+        val preview = DouyinEmojiPreview(classLoader, loadPackageParam.appInfo) {
+            reportError(DouyinFeature.COMMENT_EMOJI.key, it)
+        }
         val commentDetail = ObfsTableCreator("douyin_emoji", 1,
             appInfo = loadPackageParam.appInfo).use { creator ->
             creator.create("detail") { locateDouyinEmojiDetail(it) }.also { creator.persist() }
@@ -126,8 +117,6 @@ internal class DouyinHandler : DynHookManager<DouyinHookConfig>() {
         val context = detailParams.declaredFields.single { it.type == Context::class.java }.accessible()
         val animateUrl = emojiClass.serializedField("animate_url")
         val staticUrl = emojiClass.serializedField("static_url")
-        val imageUrls = listOf("origin_url", "crop_url", "medium_url", "thumb_url", "download_url")
-            .map { imageClass.serializedField(it) }
         val urlFields = urlClass.declaredFields.filter { !Modifier.isStatic(it.modifiers) }
             .onEach { it.isAccessible = true }
         val urls = urlClass.getDeclaredField("urlList").accessible()
@@ -161,14 +150,7 @@ internal class DouyinHandler : DynHookManager<DouyinHookConfig>() {
             urlFields.forEach { it.set(url, it.get(source)) }
             if (width.getInt(url) <= 0) width.setInt(url, emojiWidth.getInt(value))
             if (height.getInt(url) <= 0) height.setInt(url, emojiHeight.getInt(value))
-            val image = imageClass.getDeclaredConstructor().newInstance()
-            imageUrls.forEach { it.set(image, url) }
-            val intent = Intent(activity, activityClass)
-                .putExtra("key_image", image as Serializable)
-                .putExtra("key_enter_from", "comment")
-                .putExtra(PREVIEW, true)
-                .putStringArrayListExtra(SAVE_URLS, ArrayList(candidates))
-            activity.startActivity(intent)
+            preview.show(activity, url, candidates)
             return true
         }
 
@@ -200,43 +182,6 @@ internal class DouyinHandler : DynHookManager<DouyinHookConfig>() {
                 .onFailure { reportError(DouyinFeature.COMMENT_EMOJI.key, it) }
         }
 
-        activityClass.hookAfter("onCreate", Bundle::class.java) { param ->
-            runCatching {
-                val activity = param.thisObject as Activity
-                if (!activity.intent.getBooleanExtra(PREVIEW, false)) return@runCatching
-                val candidates = activity.intent.getStringArrayListExtra(SAVE_URLS).orEmpty()
-                val content = activity.findViewById<FrameLayout>(android.R.id.content)
-                val density = activity.resources.displayMetrics.density
-                fun dp(value: Int) = (value * density).toInt()
-                val save = TextView(activity).apply {
-                    text = "保存图片"
-                    contentDescription = text
-                    textSize = 15f
-                    setTextColor(Color.WHITE)
-                    setPadding(dp(20), dp(12), dp(20), dp(12))
-                    background = GradientDrawable().apply {
-                        setColor(0xCC333333.toInt())
-                        cornerRadius = dp(24).toFloat()
-                    }
-                    setOnClickListener {
-                        runCatching { DouyinImageSave.save(activity, this, candidates, imageSource) }
-                            .onFailure { reportError(DouyinFeature.COMMENT_EMOJI.key, it) }
-                    }
-                    setOnApplyWindowInsetsListener { view, insets ->
-                        @Suppress("DEPRECATION")
-                        (view.layoutParams as FrameLayout.LayoutParams).apply {
-                            bottomMargin = dp(24) + insets.systemWindowInsetBottom
-                        }.also { view.layoutParams = it }
-                        insets
-                    }
-                }
-                content.addView(save, FrameLayout.LayoutParams(
-                    FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
-                    Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
-                ).apply { bottomMargin = dp(48) })
-                save.requestApplyInsets()
-            }.onFailure { reportError(DouyinFeature.COMMENT_EMOJI.key, it) }
-        }
     }
 
     private fun installCommentOriginal() {
@@ -268,7 +213,5 @@ internal class DouyinHandler : DynHookManager<DouyinHookConfig>() {
 
     private companion object {
         val installed = AtomicBoolean(false)
-        const val PREVIEW = "io.github.a13e300.myinjector.douyin.EMOJI_PREVIEW"
-        const val SAVE_URLS = "io.github.a13e300.myinjector.douyin.SAVE_URLS"
     }
 }
