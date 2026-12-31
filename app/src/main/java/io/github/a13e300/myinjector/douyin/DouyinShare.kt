@@ -19,7 +19,7 @@ internal fun formatDouyinShare(author: String?, description: String?, id: String
                                isPhoto: Boolean = false, photoTitle: String? = null): DouyinShareText {
     require(id.matches(Regex("[1-9][0-9]*"))) { "无效的抖音作品 ID" }
     // 从 ID 生成原始地址，不使用短链接或分享接口返回的追踪参数。
-    val url = "https://www.douyin.com/${if (isPhoto) "note" else "video"}/$id"
+    val url = "https://www.douyin.com/share/${if (isPhoto) "note" else "video"}/$id"
     val name = author?.takeIf { it.isNotEmpty() }?.let { "@$it" }
     val title = when {
         isPhoto && !photoTitle.isNullOrBlank() -> listOfNotNull(name, photoTitle).joinToString("：")

@@ -9,10 +9,12 @@
 ```text
 @作者昵称 的作品
 完整视频文案
-https://www.douyin.com/video/视频ID
+https://www.douyin.com/share/video/视频ID
 ```
 
-图文的标题行：有标题时为 `@作者昵称：标题`，否则为 `@作者昵称 的图文作品`；原始链接使用 `https://www.douyin.com/note/作品ID`。
+图文的标题行：有标题时为 `@作者昵称：标题`，否则为 `@作者昵称 的图文作品`；原始链接使用 `https://www.douyin.com/share/note/作品ID`。
+
+链接路径包含 `/share`，匹配抖音原生 `AppLinkHandler` 的接收规则，便于从其他应用直接打开对应作品。纯文本末尾和 HTML 标题中的链接使用同一地址。
 
 作者和文案来自本地 `Aweme.author.nickname`、`Aweme.desc`，链接直接由 `Aweme.aid` 生成，不使用 `ShareInfo.shareUrl` 或分享文案，不请求分享 API，不生成或解析短链接，因此不会携带分享追踪参数。文案保留全部内容和换行，不截断，也不增加长按操作。
 
