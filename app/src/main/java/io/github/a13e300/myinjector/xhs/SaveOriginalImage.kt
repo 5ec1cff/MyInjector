@@ -147,18 +147,14 @@ class SaveOriginalImage : MyDynHook("saveOriginalImage") {
 
         val kotlinPair = findClass("kotlin.Pair")
 
+        fun decodeBitmap(f: File) = picDecoderClass.callS(
+            picDecoder.memberName, picDecoderItselfField.get(null), f.path, null, true, 2, null,
+        ) as Bitmap
+
         fun saveAsPng(f: File): File? {
             val outf = File(f.parent, f.name + ".png")
             return runCatching {
-                val bitmap = picDecoderClass.callS(
-                    picDecoder.memberName,
-                    picDecoderItselfField.get(null),
-                    f.path,
-                    null,
-                    true,
-                    2,
-                    null
-                ) as Bitmap
+                val bitmap = decodeBitmap(f)
                 logD("write to $outf")
                 FileOutputStream(outf).use {
                     bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
@@ -311,5 +307,9 @@ class SaveOriginalImage : MyDynHook("saveOriginalImage") {
                 }
             )
         }
+        hookXhsOriginalLivePhoto(
+            XhsHandler.creator, classLoader, ::isEnabled,
+            File(loadPackageParam.appInfo.dataDir, "cache"), ::decodeBitmap,
+        )
     }
 }
