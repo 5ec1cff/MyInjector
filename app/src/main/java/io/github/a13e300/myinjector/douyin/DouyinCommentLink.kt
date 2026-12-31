@@ -25,6 +25,13 @@ internal fun douyinCommentUrl(postId: String, commentId: String, isPhoto: Boolea
     return "https://www.douyin.com/share/${if (isPhoto) "note" else "video"}/$postId?cid=$commentId"
 }
 
+internal fun douyinCommentBody(content: String, hasAudio: Boolean, asrText: String?): String {
+    if (!hasAudio) return content
+    val marker = "🎤[语音]"
+    if (asrText.isNullOrBlank()) return content + marker
+    return listOfNotNull(content.takeIf { it.isNotEmpty() }, "$marker （$asrText）").joinToString("\n")
+}
+
 internal fun douyinCommentCopyText(author: String?, content: String, url: String): DouyinShareText {
     val title = author?.takeIf { it.isNotEmpty() }?.let { "[抖音] @$it 的评论" } ?: "[抖音] 评论"
     val body = TextUtils.htmlEncode(content).replace("\r\n", "\n")
@@ -93,6 +100,15 @@ internal object DouyinCommentLink {
         val text = commentClass.getDeclaredField("text").apply { isAccessible = true }
         val user = commentClass.getDeclaredField("user").apply { isAccessible = true }
         val nickname = user.type.getDeclaredField("nickname").apply { isAccessible = true }
+        val audio = commentClass.declaredFields.single {
+            it.type.name == "com.ss.android.ugc.aweme.comment.model.CommentAudioStruct"
+        }.apply { isAccessible = true }
+        val asrText = audio.type.declaredFields.single { field ->
+            field.declaredAnnotations.any { annotation ->
+                annotation.annotationClass.java.name == "com.google.gson.annotations.SerializedName" &&
+                    annotation.annotationClass.java.getMethod("value").invoke(annotation) == "asr_text"
+            }
+        }.apply { isAccessible = true }
 
         method("route").hookBefore(cond = enabled) { param ->
             runCatching {
@@ -158,7 +174,10 @@ internal object DouyinCommentLink {
                 val isPhoto = post.call("isImage") == true || post.call("isMultiImage") == true
                 val url = douyinCommentUrl(post.call("getAid") as String, cid.get(comment) as String, isPhoto)
                 val author = user.get(comment)?.let { nickname.get(it) as? String }
-                val body = text.get(comment) as? String ?: ""
+                val voice = audio.get(comment)
+                // 只读取当前评论已有的识别文字，不请求识别，也不改动语音展开状态。
+                val body = douyinCommentBody(text.get(comment) as? String ?: "", voice != null,
+                    voice?.let { asrText.get(it) as? String })
                 val link = DouyinShareText(url, "<a href=\"${TextUtils.htmlEncode(url)}\">${TextUtils.htmlEncode(url)}</a>")
                 fun newItem(title: String, tag: String, clip: DouyinShareText): Any {
                     val instance = constructor.newInstance(*param.args)
