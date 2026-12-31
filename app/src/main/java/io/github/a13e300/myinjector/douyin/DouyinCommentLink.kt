@@ -32,8 +32,10 @@ internal fun douyinCommentBody(content: String, hasAudio: Boolean, asrText: Stri
     return listOfNotNull(content.takeIf { it.isNotEmpty() }, "$marker （$asrText）").joinToString("\n")
 }
 
-internal fun douyinCommentCopyText(author: String?, content: String, url: String): DouyinShareText {
-    val title = author?.takeIf { it.isNotEmpty() }?.let { "[抖音] @$it 的评论" } ?: "[抖音] 评论"
+internal fun douyinCommentCopyText(author: String?, content: String, url: String,
+                                 platformPrefix: Boolean = true): DouyinShareText {
+    val title = (if (platformPrefix) "[抖音] " else "") +
+        (author?.takeIf { it.isNotEmpty() }?.let { "@$it 的评论" } ?: "评论")
     val body = TextUtils.htmlEncode(content).replace("\r\n", "\n")
         .replace("\r", "\n").replace("\n", "<br>")
     return DouyinShareText(
@@ -42,11 +44,18 @@ internal fun douyinCommentCopyText(author: String?, content: String, url: String
     )
 }
 
+internal fun douyinPostCommentCopyText(post: DouyinShareText, author: String?, content: String,
+                                      url: String): DouyinShareText {
+    val comment = douyinCommentCopyText(author, content, url, platformPrefix = false)
+    return DouyinShareText("${post.text}\n\n${comment.text}", "${post.html}<br><br>${comment.html}")
+}
+
 /** 复用原生复制菜单项的视图和图标，仅替换新增实例的标题与复制操作。 */
 internal object DouyinCommentLink {
     private const val ENTRY = "myinjector.douyin.commentLink"
     private const val COPY_LINK = "复制链接"
     private const val COPY_CONTENT_LINK = "复制该评论+链接"
+    private const val COPY_POST_COMMENT_LINK = "复制作品+评论+链接"
     private data class Entry(val title: String, val tag: String, val clip: DouyinShareText)
     private data class MenuGroup(val container: SparseArray<Any?>, val index: Int, val items: List<*>)
 
@@ -70,6 +79,7 @@ internal object DouyinCommentLink {
         val provider = method("provider")
         val click = method("click")
         val getAweme = method("aweme")
+        val postShare = DouyinPostShare(loader, appInfo)
         val style = DexField(info.getValue("style").descriptor).getFieldInstance(loader)
             .apply { isAccessible = true }
         val panelItems = DexField(info.getValue("items").descriptor).getFieldInstance(loader)
@@ -133,8 +143,12 @@ internal object DouyinCommentLink {
                     ClipDescription.MIMETYPE_TEXT_HTML), ClipData.Item(item.clip.text, item.clip.html))
                 context.getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
                 dialogField.get(data)?.call("dismissAllowingStateLoss")
-                Toast.makeText(context, if (item.title == COPY_LINK) "已复制评论链接" else
-                    "已复制评论和链接", Toast.LENGTH_SHORT).show()
+                val message = when (item.title) {
+                    COPY_LINK -> "已复制评论链接"
+                    COPY_POST_COMMENT_LINK -> "已复制作品、评论和链接"
+                    else -> "已复制评论和链接"
+                }
+                Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
             }.onFailure(reportError)
         }
 
@@ -191,7 +205,9 @@ internal object DouyinCommentLink {
                 }
                 val items = listOf(newItem(COPY_LINK, "myinjector_comment_link", link),
                     newItem(COPY_CONTENT_LINK, "myinjector_comment_content_link",
-                        douyinCommentCopyText(author, body, url)))
+                        douyinCommentCopyText(author, body, url)),
+                    newItem(COPY_POST_COMMENT_LINK, "myinjector_post_comment_link",
+                        douyinPostCommentCopyText(postShare.format(post, includeTextUrl = false), author, body, url)))
                 // 原生追加方法按 ArrayList 读取，保持列表类型，只替换当前面板的目标分组。
                 val updated = ArrayList<Any?>(group.size + items.size).apply {
                     addAll(group.take(insertIndex))
