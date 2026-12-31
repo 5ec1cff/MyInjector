@@ -41,6 +41,7 @@ internal object DouyinCommentLink {
     private const val COPY_LINK = "复制链接"
     private const val COPY_CONTENT_LINK = "复制该评论+链接"
     private data class Entry(val title: String, val tag: String, val clip: DouyinShareText)
+    private data class MenuGroup(val container: SparseArray<Any?>, val index: Int, val items: List<*>)
 
     private fun entry(instance: Any): Entry? {
         val value by extraField<Entry?>(instance, ENTRY, null)
@@ -67,6 +68,8 @@ internal object DouyinCommentLink {
         val panelItems = DexField(info.getValue("items").descriptor).getFieldInstance(loader)
             .apply { isAccessible = true }
         val copyClass = click.declaringClass
+        val favoriteClass = loader.findClass(
+            "com.ss.android.ugc.aweme.comment.manager.longclickaction.actions.FavoriteActionItem")
         val modelClass = copyClass.superclass!!
         val constructor = copyClass.getDeclaredConstructor(*provider.parameterTypes)
             .apply { isAccessible = true }
@@ -125,18 +128,29 @@ internal object DouyinCommentLink {
                 val panels = param.result as? List<*> ?: return@runCatching
                 // 返回值是面板模型，菜单项位于各面板的 SparseArray 中。
                 @Suppress("UNCHECKED_CAST")
-                val target = panels.firstNotNullOfOrNull { panel ->
+                val candidates = panels.flatMap { panel ->
                     val groups = panelItems.get(panel) as SparseArray<Any?>
-                    (0 until groups.size()).firstNotNullOfOrNull { index ->
-                        val group = groups.valueAt(index) as List<*>
-                        if (group.any { copyClass.isInstance(it) && entry(it!!) == null })
-                            Triple(groups, index, group) else null
+                    (0 until groups.size()).map { index ->
+                        MenuGroup(groups, index, groups.valueAt(index) as List<*>)
                     }
-                } ?: return@runCatching
+                }
+                if (candidates.any { group -> group.items.any { it != null && entry(it) != null } })
+                    return@runCatching
+                // 图片、语音评论可能没有复制项，依次选择复制、收藏、首个评论操作分组。
+                val target = candidates.firstOrNull { group -> group.items.any { copyClass.isInstance(it) } }
+                    ?: candidates.firstOrNull { group -> group.items.any { favoriteClass.isInstance(it) } }
+                    ?: candidates.firstOrNull { group -> group.items.any { modelClass.isInstance(it) } }
+                    ?: candidates.firstOrNull() ?: return@runCatching
                 val (groups, index, group) = target
-                if (group.any { it != null && entry(it) != null }) return@runCatching
                 val copyIndex = group.indexOfFirst { copyClass.isInstance(it) }
-                val original = group[copyIndex]!!
+                val favoriteIndex = group.indexOfFirst { favoriteClass.isInstance(it) }
+                val insertIndex = when {
+                    copyIndex >= 0 -> copyIndex + 1
+                    favoriteIndex >= 0 -> favoriteIndex
+                    else -> group.size
+                }
+                val original = group.getOrNull(copyIndex) ?: group.getOrNull(favoriteIndex)
+                    ?: group.firstOrNull { modelClass.isInstance(it) }
                 val data = param.args[0]!!
                 val comment = commentField.get(data) ?: return@runCatching
                 val post = getAweme.invoke(null, groupField.get(data)) ?: return@runCatching
@@ -148,8 +162,10 @@ internal object DouyinCommentLink {
                 val link = DouyinShareText(url, "<a href=\"${TextUtils.htmlEncode(url)}\">${TextUtils.htmlEncode(url)}</a>")
                 fun newItem(title: String, tag: String, clip: DouyinShareText): Any {
                     val instance = constructor.newInstance(*param.args)
-                    fragmentField.set(instance, fragmentField.get(original))
-                    style.set(instance, style.get(original))
+                    fragmentField.set(instance, if (original != null) fragmentField.get(original)
+                        else dialogField.get(data))
+                    // 原生纵向菜单使用类型 2，空分组没有可继承的操作项。
+                    style.setInt(instance, if (original != null) style.getInt(original) else 2)
                     var value by extraField<Entry?>(instance, ENTRY, null)
                     value = Entry(title, tag, clip)
                     return instance
@@ -159,9 +175,9 @@ internal object DouyinCommentLink {
                         douyinCommentCopyText(author, body, url)))
                 // 原生追加方法按 ArrayList 读取，保持列表类型，只替换当前面板的目标分组。
                 val updated = ArrayList<Any?>(group.size + items.size).apply {
-                    addAll(group.take(copyIndex + 1))
+                    addAll(group.take(insertIndex))
                     addAll(items)
-                    addAll(group.drop(copyIndex + 1))
+                    addAll(group.drop(insertIndex))
                 }
                 groups.setValueAt(index, updated)
             }.onFailure(reportError)
