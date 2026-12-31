@@ -8,14 +8,14 @@ import io.github.a13e300.myinjector.arch.toObfsInfo
 import org.luckypray.dexkit.DexKitBridge
 import org.luckypray.dexkit.wrap.DexField
 import org.luckypray.dexkit.wrap.DexMethod
+import java.lang.reflect.Modifier
 import java.util.concurrent.atomic.AtomicLong
 
 internal fun locateXhsHomeAds(bridge: DexKitBridge): Map<String, ObfsInfo> {
     val process = bridge.findMethod {
         matcher {
-            paramTypes("boolean", "java.util.List", "boolean", "boolean")
             returnType = "kotlin.Pair"
-            usingEqStrings("Remove duplicate note: id=", "advertisement", "ExplorePresenter")
+            usingEqStrings("advertisement", "ExplorePresenter")
         }
     }.single()
     val showCache = bridge.findMethod {
@@ -119,8 +119,13 @@ class HideHomeAds : MyDynHook("hideHomeAds") {
             counter.filter(items as List<*>, countFiltered, ::isAd)
 
         // 先过滤原始笔记，再由宿主转换和计算位置，避免留下空卡片
-        method("process").hookBefore(cond = ::isEnabled) { param ->
-            if (isRecommend(viewField.get(param.thisObject)!!)) param.args[1] = filtered(param.args[1])
+        val process = method("process")
+        val staticProcess = Modifier.isStatic(process.modifiers)
+        val notesIndex = process.parameterTypes.indices.single { process.parameterTypes[it] == List::class.java }
+        process.hookBefore(cond = ::isEnabled) { param ->
+            // 9.61.0 将处理逻辑合并到静态默认参数方法，首个参数是 presenter
+            val presenter = if (staticProcess) param.args[0] else param.thisObject
+            if (isRecommend(viewField.get(presenter)!!)) param.args[notesIndex] = filtered(param.args[notesIndex])
         }
         method("store").hookBefore(cond = ::isEnabled) { param ->
             // 同批笔记还会进入 process，只在展示路径计数
