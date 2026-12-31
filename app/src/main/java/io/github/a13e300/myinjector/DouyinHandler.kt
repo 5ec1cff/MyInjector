@@ -14,6 +14,7 @@ import io.github.a13e300.myinjector.douyin.DouyinEmojiPreview
 import io.github.a13e300.myinjector.douyin.DouyinForceSave
 import io.github.a13e300.myinjector.douyin.DouyinOriginalDownload
 import io.github.a13e300.myinjector.douyin.DouyinShare
+import io.github.a13e300.myinjector.douyin.DouyinCommentLink
 import io.github.a13e300.myinjector.douyin.DouyinVideoSize
 import io.github.a13e300.myinjector.douyin.DouyinPhotoAudio
 import io.github.a13e300.myinjector.douyin.DouyinBackgroundPlay
@@ -55,6 +56,9 @@ internal class DouyinHandler : DynHookManager<DouyinHookConfig>() {
         install(DouyinFeature.COMMENT_ORIGINAL) { _, _ -> installCommentOriginal() }
         install(DouyinFeature.BETTER_SHARE) { enabled, report ->
             DouyinShare.install(classLoader, loadPackageParam.appInfo, enabled, report)
+        }
+        install(DouyinFeature.COMMENT_LINK) { enabled, report ->
+            DouyinCommentLink.install(classLoader, loadPackageParam.appInfo, enabled, report)
         }
         install(DouyinFeature.FORCE_SAVE) { enabled, report ->
             DouyinForceSave.install(classLoader, loadPackageParam.appInfo, enabled, report)

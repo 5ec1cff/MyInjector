@@ -9,6 +9,8 @@ internal enum class DouyinFeature(val key: String, val title: String, val summar
         "普通评论图片使用 origin_url 保存"),
     BETTER_SHARE("betterShare", "增强分享",
         "复制视频或图文的作者、完整文案和无追踪参数的原始链接，同时提供 HTML"),
+    COMMENT_LINK("copyCommentLink", "复制评论链接",
+        "评论菜单增加复制评论链接及内容，并修复打开评论链接的路由"),
     FORCE_SAVE("forceSave", "强制保存视频和图文",
         "补齐长按菜单中缺失或隐藏的保存项，启用置灰项并标注「（强制）」；处理作者关闭下载提示"),
     ORIGINAL_DOWNLOAD("originalDownload", "无水印保存视频和图文",

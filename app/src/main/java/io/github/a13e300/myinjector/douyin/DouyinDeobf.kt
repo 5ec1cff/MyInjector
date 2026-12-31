@@ -59,6 +59,49 @@ internal fun locateDouyinCopyLink(bridge: DexKitBridge): ObfsInfo = bridge.findM
     }
 }.single().toObfsInfo()
 
+internal fun locateDouyinCommentMenu(bridge: DexKitBridge): Map<String, ObfsInfo> {
+    val provider = bridge.findMethod {
+        matcher {
+            usingEqStrings("CommentLongPressItemProvider", "createVerticalItem")
+            paramCount(2)
+            returnType("java.util.List")
+        }
+    }.single()
+    val click = bridge.findMethod {
+        matcher {
+            declaredClass("com.ss.android.ugc.aweme.comment.manager.longclickaction.actions.CopyActionItem")
+            usingEqStrings("bpea-clipboard_for_comment_copy")
+            paramTypes("int")
+            returnType("void")
+        }
+    }.single()
+    val aweme = click.invokes.distinctBy { it.descriptor }.single {
+        Modifier.isStatic(it.modifiers) && it.paramTypeNames.size == 1 &&
+            it.returnTypeName == "com.ss.android.ugc.aweme.feed.model.Aweme"
+    }
+    val style = provider.usingFields.single {
+        it.usingType == FieldUsingType.Write && it.field.typeName == "int" &&
+            it.field.className == "com.ss.android.ugc.aweme.sharer.panelmodel.base.ChannelModel"
+    }.field
+    val addItem = provider.invokes.distinctBy { it.descriptor }.single {
+        it.className == "com.ss.android.ugc.aweme.sharer.panelmodel.base.PanelModel" &&
+            it.paramTypeNames == listOf("int", "com.ss.android.ugc.aweme.sharer.panelmodel.base.ChannelModel")
+    }
+    val items = addItem.usingFields.map { it.field }.distinctBy { it.descriptor }.single {
+        it.className == addItem.className && it.typeName == "android.util.SparseArray"
+    }
+    return mapOf("provider" to provider.toObfsInfo(), "click" to click.toObfsInfo(),
+        "aweme" to aweme.toObfsInfo(), "style" to style.toObfsInfo(), "items" to items.toObfsInfo())
+}
+
+internal fun locateDouyinCommentRoute(bridge: DexKitBridge): ObfsInfo = bridge.findMethod {
+    matcher {
+        paramTypes("com.ss.android.ugc.aweme.feed.param.FeedParam", "android.content.Intent")
+        returnType("void")
+        usingEqStrings("uri_string", "cid", "force_load_reply_for_cid")
+    }
+}.single().toObfsInfo()
+
 internal fun locateDouyinShareAweme(bridge: DexKitBridge): ObfsInfo = bridge.findMethod {
     matcher {
         declaredClass("com.ss.android.ugc.aweme.feed.share.VideoShareLinkParams")
